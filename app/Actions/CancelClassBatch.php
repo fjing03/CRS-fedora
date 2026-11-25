@@ -13,6 +13,7 @@ use App\Models\Semester;
 use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Venue;
+use App\Services\ClassCancellationMail;
 use App\Services\OccurrenceMutationLocks;
 use App\Services\OriginalOccurrencePlan;
 use App\Services\OriginalOccurrenceReservation;
@@ -125,10 +126,11 @@ final class CancelClassBatch
         $cancelled = [];
         $requestsClosed = 0;
         $refusal = null;
-        $notifications = [];
+        $originalNotifications = [];
+        $approvedNotifications = [];
 
         try {
-            DB::transaction(function () use ($user, $items, $reason, $otherDetail, $enforceWindow, $approved, &$cancelled, &$requestsClosed, &$refusal, &$notifications): void {
+            DB::transaction(function () use ($user, $items, $reason, $otherDetail, $enforceWindow, $approved, &$cancelled, &$requestsClosed, &$refusal, &$originalNotifications, &$approvedNotifications): void {
                 // A05 — the complete union FIRST, then everything re-read under it.
                 // The approved targets' requests (and through them their source
                 // sessions and landing cells) join the union as EXTRA requests —
@@ -409,7 +411,7 @@ final class CancelClassBatch
                     ];
                     $requestsClosed++;
 
-                    $notifications[] = [
+                    $approvedNotifications[] = [
                         'session' => $projection,
                         'week' => (int) $span['week'],
                         'requestId' => (int) $request->id,
@@ -534,6 +536,8 @@ final class CancelClassBatch
                         'week' => $week,
                         'exception_id' => (int) $exception->id,
                     ] + $this->classDisplay($session);
+
+                    $originalNotifications[] = ['session' => $session, 'week' => $week, 'requestId' => null];
                 }
             });
         } catch (OccurrenceWriteLockContended) {
@@ -557,18 +561,8 @@ final class CancelClassBatch
         // failing emitter must never bubble back up through the day path's
         // catch as a false "Nothing changed" rollback claim — each class's
         // notification failure is logged and the fan-out continues.
-        DB::afterCommit(function () use ($user, $items, $notifications): void {
-            foreach ($items as $item) {
-                try {
-                    app(NotificationEmitter::class)->classCancelled($user, $item['session'], (int) $item['week']);
-                } catch (\Throwable $e) {
-                    report($e);
-                }
-            }
-
-            // the approved targets' fan-out rides the UNSAVED landing projection
-            // + the additive request-id parameter (D3) — best-effort, never a
-            // false rollback claim
+        $notifications = array_merge($originalNotifications, $approvedNotifications);
+        DB::afterCommit(function () use ($user, $notifications): void {
             foreach ($notifications as $notification) {
                 try {
                     app(NotificationEmitter::class)->classCancelled(
@@ -580,6 +574,12 @@ final class CancelClassBatch
                 } catch (\Throwable $e) {
                     report($e);
                 }
+            }
+
+            try {
+                app(ClassCancellationMail::class)->queue($notifications);
+            } catch (\Throwable $e) {
+                report($e);
             }
         });
 

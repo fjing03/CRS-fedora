@@ -2,10 +2,10 @@
 
 ## Dev / demo behavior (the standing posture)
 
-- **Nothing really sends.** `.env` keeps `MAIL_MAILER=log` — everyQueued email
-  lands IN `storage/logs/laravel.log` (you can read its To/Subject/body
-  right there). `phpunit.xml` uses the `array` driver instead (tests assert
-  via `Mail::fake`/`Queue::fake` — zero email traffic).
+- **Nothing really sends.** `.env` keeps `MAIL_MAILER=log`; queued emails
+  are written to `storage/logs/laravel.log` when a worker processes them.
+  Cancellation mail explicitly uses the `log` mailer even when the default
+  mailer is changed. Tests can assert the queued jobs with `Queue::fake`.
 - **The queue is database-backed** (FR 4.16): `QUEUE_CONNECTION=database` —
   mail inserts live in the `jobs` table until a worker claims them. A
   MISSING worker never loses an email (it waits); the demo flow:
@@ -36,6 +36,9 @@ chat paste, or a screenshot.**
 > **2026-11-03 — executed.** The flip was run and receipted end-to-end; the
 > "Today" column above is the pre-flip snapshot. Receipt + gotchas:
 > *"2026-11-03 · M2 flip — receipt"* below.
+
+**Cancellation exception:** changing the default to SMTP does not enable
+live delivery of cancellation emails. They still use the `log` mailer.
 
 **Verify before believing it**
 
@@ -102,14 +105,15 @@ the "no `MAIL_ENCRYPTION`" finding was re-verified in
 (revoke at `myaccount.google.com/apppasswords` → new App Password → `.env`
 16 chars, no spaces → `php artisan config:clear` → one `Mail::raw` re-test).
 
-## The three emails (recipients per the FR contract)
+## The four emails (recipients per the FR contract)
 
 | FR | Mailable | Who | When |
 |---|---|---|---|
 | 4.15 | `ReplacementSubmitted` | every `lecturers.is_pl` PL | a submit succeeds |
 | 2.13 | `ReplacementDecided` | the proposer (Q13: even when the PL is the proposer) | approve / reject (+ the reason when rejected) |
 | 1.9 | `ReplacementApprovalNotice` | the affected cohorts' students | approve only |
+| 1.9 | `ClassCancellationNotice` | affected cohort students only; one email each per action | original or approved replacement cancelled, after commit; log-only |
 
-All three are capture-at-QUEUE-TIME (the mail body is a snapshot built from
+The three request emails are capture-at-QUEUE-TIME (the mail body is a snapshot built from
 the PRE-release row state — a rejected row's deleted junction never blocks
 the worker's render).

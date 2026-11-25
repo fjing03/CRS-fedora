@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Actions\CancelClass;
+use App\Actions\CancelClassBatch;
 use App\Livewire\CohortTimetable;
 use App\Livewire\MyTimetable;
 use App\Livewire\ReplacementHistory;
 use App\Livewire\ReplacementHome;
 use App\Livewire\StudentMyTimetable;
 use App\Livewire\VenueTimetable;
+use App\Mail\ClassCancellationNotice;
 use App\Models\AuditLog;
 use App\Models\ClassException;
 use App\Models\ClassSession;
@@ -32,7 +34,12 @@ use App\Support\CohortLabel;
 use App\Support\LocalTime;
 use App\Support\Notifications\NotificationTip;
 use Carbon\Carbon;
+use Illuminate\Contracts\Mail\Factory as MailFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\SendQueuedMailable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -793,6 +800,7 @@ final class ApprovedReplacementCancellationTest extends TestCase
 
     public function test_a_cross_week_day_room_landing_reports_and_releases_its_own_cells(): void
     {
+        $this->fakeCancellationQueue();
         $case = $this->approved['cross'];
         $before = $this->capture($case['landing']);
 
@@ -818,6 +826,19 @@ final class ApprovedReplacementCancellationTest extends TestCase
             $this->assertSame('Scheduled class cancelled', (string) $n->title);
             $this->assertSame('BMM101 (L) · W8 · Fri · B-APR-C · 2:00 PM ~ 3:00 PM · cancelled', (string) $n->body);
         }
+
+        Queue::assertPushed(SendQueuedMailable::class, 1);
+        Queue::assertPushed(SendQueuedMailable::class, function (SendQueuedMailable $job): bool {
+            $mail = $job->mailable;
+            $this->assertInstanceOf(ClassCancellationNotice::class, $mail);
+            $this->assertTrue($mail->hasTo($this->studentUser->email));
+            $this->assertSame([[
+                'module' => 'BMM101', 'type' => 'L', 'date' => 'Fri, 26 Mar 2027',
+                'time' => '2:00 PM ~ 3:00 PM', 'venue' => 'B-APR-C', 'replacement' => true,
+            ]], $mail->classes);
+
+            return true;
+        });
     }
 
     /* ══════════════ spans: 1 / 2 / 4 cells and the legacy stored span ══════════════ */
@@ -954,6 +975,124 @@ final class ApprovedReplacementCancellationTest extends TestCase
         $this->assertTrue(collect($rows)->contains(fn (Notification $n) => (int) $n->class_session_id === (int) $this->peer->id && $n->request_id === null), 'the normal class notified');
     }
 
+    public function test_single_original_cancellation_queues_a_student_email(): void
+    {
+        $this->fakeCancellationQueue();
+        $this->peer->cohorts()->attach($this->cohortA->id);
+
+        $this->realCancel($this->peer, self::SOURCE_WEEK);
+
+        Queue::assertPushed(SendQueuedMailable::class, 1);
+        Queue::assertPushed(SendQueuedMailable::class, function (SendQueuedMailable $job): bool {
+            $mail = $job->mailable;
+            $this->assertInstanceOf(ClassCancellationNotice::class, $mail);
+            $this->assertTrue($mail->hasTo($this->studentUser->email));
+            $this->assertSame('Timetable update: Class cancelled', $mail->envelope()->subject);
+            $mail->assertSeeInText('Original class');
+            $mail->assertSeeInText('Thu, 11 Feb 2027');
+            $mail->assertSeeInText('3:00 PM ~ 4:00 PM');
+
+            return true;
+        });
+    }
+
+    public function test_email_groups_mixed_cancellations_by_student_and_forces_the_log_mailer(): void
+    {
+        $this->fakeCancellationQueue();
+        config(['mail.default' => 'smtp']);
+
+        $this->peer->cohorts()->attach($this->cohortA->id);
+        $peerStudent = User::factory()->create(['role' => 'student']);
+        Student::create(['user_id' => $peerStudent->id, 'student_id' => '27APR0002', 'cohort_id' => $this->cohortB->id]);
+        $invalidStudent = User::factory()->create(['role' => 'student', 'email' => 'not-an-email']);
+        Student::create(['user_id' => $invalidStudent->id, 'student_id' => '27APR0003', 'cohort_id' => $this->cohortA->id]);
+
+        $res = $this->cancelDay(self::SOURCE_WEEK, 3, 'other', 'Private fixture detail',
+            [$this->pendingWithdrawal->id], [$this->peer->id], [$this->reportRequest->id]);
+        $this->assertTrue($res['ok']);
+        Queue::assertPushed(SendQueuedMailable::class, 2);
+        $messages = [];
+
+        foreach (Queue::pushed(SendQueuedMailable::class) as $job) {
+            $mail = $job->mailable;
+            $this->assertInstanceOf(ClassCancellationNotice::class, $mail);
+            $this->assertSame('log', $mail->mailer);
+            $this->assertCount(1, $mail->to);
+            $this->assertSame([], $mail->cc);
+            $this->assertSame([], $mail->bcc);
+            $mail->assertSeeInText('Original class');
+            $mail->assertSeeInText('3:00 PM ~ 4:00 PM');
+            $mail->assertDontSeeInText('Private fixture detail');
+            $messages[$mail->to[0]['address']] = $mail;
+        }
+
+        $this->assertCount(2, $messages);
+        $this->assertArrayHasKey($this->studentUser->email, $messages);
+        $this->assertArrayHasKey($peerStudent->email, $messages);
+        $shared = $messages[$this->studentUser->email];
+        $this->assertCount(2, $shared->classes);
+        $shared->assertSeeInText('Approved replacement');
+        $shared->assertSeeInText('1:00 PM ~ 2:00 PM');
+        $peerMail = $messages[$peerStudent->email];
+        $this->assertCount(1, $peerMail->classes);
+        $peerMail->assertDontSeeInText('Approved replacement');
+
+        // Run the job handler through the named transport, even with SMTP as the default.
+        $path = tempnam(sys_get_temp_dir(), 'crs-cancel-mail-');
+        $this->assertIsString($path);
+        try {
+            config([
+                'mail.mailers.log.channel' => 'cancellation-test',
+                'logging.channels.cancellation-test' => ['driver' => 'single', 'path' => $path],
+            ]);
+            Mail::purge('log');
+            $job = Queue::pushed(SendQueuedMailable::class)->first();
+            $this->assertInstanceOf(SendQueuedMailable::class, $job);
+            $job->handle(app(MailFactory::class));
+            $this->assertStringContainsString('Subject: Timetable update:', (string) file_get_contents($path));
+        } finally {
+            unlink($path);
+        }
+    }
+
+    private function fakeCancellationQueue(): void
+    {
+        Queue::fake()->serializeAndRestore();
+        // The fixture-building cancellations already resolved the named mailer.
+        Mail::purge('log');
+    }
+
+    public function test_pending_only_withdrawal_queues_no_cancellation_email(): void
+    {
+        $this->fakeCancellationQueue();
+
+        $res = $this->cancelDay(self::SOURCE_WEEK, 3, 'medical_leave', null, [$this->pendingWithdrawal->id]);
+
+        $this->assertTrue($res['ok']);
+        $this->assertSame(1, $res['requestsWithdrawn']);
+        $this->assertSame([], $res['cancelled']);
+        Queue::assertNotPushed(SendQueuedMailable::class);
+    }
+
+    public function test_outer_rollback_queues_no_cancellation_email(): void
+    {
+        $this->fakeCancellationQueue();
+
+        DB::beginTransaction();
+        try {
+            $result = (new CancelClassBatch)($this->owner, [], 'medical_leave', approvedTargets: [
+                ['request_id' => $this->reportRequest->id, 'week' => self::SOURCE_WEEK, 'day' => 3],
+            ]);
+            $this->assertTrue($result['ok']);
+            Queue::assertNotPushed(SendQueuedMailable::class);
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertSame('approved', $this->reportRequest->refresh()->status);
+        Queue::assertNotPushed(SendQueuedMailable::class);
+    }
+
     public function test_an_approved_only_day_selection_cancels_no_normal_class(): void
     {
         $landing = $this->approvedLandingCells($this->reportRequest);
@@ -990,6 +1129,7 @@ final class ApprovedReplacementCancellationTest extends TestCase
 
     public function test_one_unresolvable_normal_id_refuses_the_whole_day_selection(): void
     {
+        $this->fakeCancellationQueue();
         $snapshot = $this->businessSnapshot();
 
         $res = $this->cancelDay(self::SOURCE_WEEK, 3, 'medical_leave', null, [], [$this->peer->id, 424242], []);
@@ -997,6 +1137,7 @@ final class ApprovedReplacementCancellationTest extends TestCase
         $this->assertFalse((bool) ($res['ok'] ?? true), 'every selected normal id must resolve — one fabricated id refuses the selection');
         $this->assertSnapshotUnchanged($snapshot);
         $this->assertNoNewNotifications();
+        Queue::assertNotPushed(SendQueuedMailable::class);
     }
 
     public function test_a_later_approved_target_failure_rolls_back_the_whole_day(): void
