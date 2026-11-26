@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>{{ $title }} Login — Class Replacement System</title>
+    @include('partials.ui-page-loader-styles')
     <script>
         (function() {
             var saved = localStorage.getItem('theme');
@@ -518,6 +519,7 @@
     @yield('page-styles')
 </head>
 <body>
+    @include('partials.ui-page-loader')
     <div class="bg-layer"></div>
     <div class="bg-overlay"></div>
 
@@ -650,6 +652,28 @@
         document.querySelectorAll('.login-btn').forEach(btn => {
             btn.addEventListener('mousedown', e => ripple(e, btn));
         });
+
+        /* Re-write the signature every 5 seconds. Each stroke keeps its own
+           --ink-start/--ink-duration, so the replay restarts the existing CSS
+           sequence rather than looping strokes independently. The hidden quote
+           and reduced-motion visitors never replay, and the resting offset is
+           set while the animation is off so the restart cannot flash a
+           finished signature for a frame. */
+        const signature = document.querySelector('.login-quote-signature');
+        if (signature) {
+            const strokes = signature.querySelectorAll('path');
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            window.setInterval(function() {
+                if (reduceMotion.matches || signature.getClientRects().length === 0) return;
+                strokes.forEach(function(stroke) {
+                    stroke.style.animation = 'none';
+                    stroke.style.strokeDashoffset = '1';
+                    stroke.getBoundingClientRect();
+                    stroke.style.animation = '';
+                    stroke.style.strokeDashoffset = '';
+                });
+            }, 5000);
+        }
     </script>
     @yield('page-scripts')
 </body>

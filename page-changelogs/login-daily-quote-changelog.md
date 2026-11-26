@@ -13,6 +13,10 @@ Both login pages keep the plain author name and portrait visible while an origin
 
 Both login pages show the daily quote as a left-aligned note. The leading rule and portrait animate once; the text never waits. Reduced motion shows the finished note without animation. The quote still stays hidden on phones and short screens.
 
+## 2026-11-19 — the signature rewrites itself every five seconds
+
+The handwritten attribution draws again every five seconds while the quote is on screen. Each stroke keeps its own stagger, and the restart clears the resting ink first so a finished signature never flashes. Reduced-motion visitors see a static signature, and the hidden phone/short-window quote does not replay.
+
 ## 2026-11-19 — the signature carries the attribution
 
 The quote now shows the portrait and the athlete's handwritten signature only. The printed name no longer repeats beside it. It stays in the accessible text for screen readers, and returns as visible text if a future quote has no signature. Verified on both roles and themes at 1440×900 and 769×840; the phone layout still hides the quote.
