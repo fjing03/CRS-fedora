@@ -14,7 +14,7 @@
      Select-a-Session popup is NOT part of this lane; the arrangement grid is
      explicitly excluded. --}}
 
-@section('title', 'Cohort Timetable — Class Replacement System')
+@section('title', 'Student Timetable — Class Replacement System')
 
 <div class="lw-page tt-responsive" data-tt-page="cohort">
 
@@ -226,10 +226,10 @@
     </style>
 
     <!-- ─── Page Header ─── -->
-    @include('partials.ui-page-header', ['title' => 'Cohort Timetable', 'guideToggle' => true, 'guideModal' => true])
+    @include('partials.ui-page-header', ['title' => 'Student Timetable', 'guideToggle' => true, 'guideModal' => true])
 
     @include('partials.ui-guide-modal', [
-        'guideSubtitle' => 'Cohort Timetable',
+        'guideSubtitle' => 'Student Timetable',
         'guideContentView' => 'partials.guides.cohort-timetable',
         'guideHasShortcuts' => true,
     ])
@@ -266,7 +266,7 @@
          the faculty/cohort selects change without a navigation, so a server-rendered
          value would go stale the moment the reader switches cohort. -->
     @include('partials.ui-print-header', [
-        'printTitle' => 'Cohort Timetable',
+        'printTitle' => 'Student Timetable',
         'printSub' => '',
         'printContext' => '',
     ])

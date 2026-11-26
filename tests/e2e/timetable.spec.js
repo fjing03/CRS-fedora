@@ -34,7 +34,7 @@ test.describe('staff timetable pages', () => {
   });
 
   test('Cohort Timetable', async ({ page }) => {
-    await checkPage(page, '/cohort-timetable', ['#semesterChip', '#weekSelect'], 'Cohort Timetable');
+    await checkPage(page, '/student-timetable', ['#semesterChip', '#weekSelect'], 'Student Timetable');
   });
 
 });

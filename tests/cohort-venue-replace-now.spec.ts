@@ -121,5 +121,5 @@ test('back-nav: from=cohort-timetable routes the way BACK to the cohort page', a
   await page.locator('.back-btn').click();
   await page.waitForTimeout(1400);
   // T3's canonical route row (routes/web.php :37 — NOT the temporary -ui redirect)
-  await expect(page).toHaveURL(/cohort-timetable(?:$|\?)/);
+  await expect(page).toHaveURL(/student-timetable(?:$|\?)/);
 });

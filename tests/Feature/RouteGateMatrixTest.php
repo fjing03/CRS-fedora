@@ -17,7 +17,7 @@ use Tests\TestCase;
  *
  * Buckets (design route table, auth FIRST per D3):
  *  - role:student:            /student-my-timetable-ui, /replacement-history-ui
- *  - role:lecturer (+PL):     /my-timetable-ui, /cohort-timetable,
+ *  - role:lecturer (+PL):     /my-timetable-ui, /student-timetable, /cohort-timetable (alias),
  *                             /my-replacements (canonical), /replacement-home-ui,
  *                             /replacement-arrangement, /my-request-history-ui,
  *                             /venue-timetable-ui
@@ -29,6 +29,7 @@ class RouteGateMatrixTest extends TestCase
 
     private const ALL_ROUTES = [
         '/my-timetable-ui',
+        '/student-timetable',
         '/cohort-timetable',
         '/student-my-timetable-ui',
         '/student-class-replacements',
@@ -49,6 +50,7 @@ class RouteGateMatrixTest extends TestCase
 
     private const LECTURER_ONLY = [
         '/my-timetable-ui',
+        '/student-timetable',
         '/cohort-timetable',
         '/my-replacements',
         '/replacement-home-ui',
@@ -152,6 +154,6 @@ class RouteGateMatrixTest extends TestCase
      *  (temporary safety redirect — old bookmarks/notes land on the page or login). */
     public function test_legacy_cohort_timetable_ui_url_redirects_to_the_new_route(): void
     {
-        $this->get('/cohort-timetable-ui')->assertRedirect('/cohort-timetable');
+        $this->get('/cohort-timetable-ui')->assertRedirect('/student-timetable');
     }
 }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const guides = [
   { path: '/my-timetable-ui', title: 'My Timetable', role: 'staff', start: '1. Find the class', reference: 'Read the class blocks', weekKeys: true },
-  { path: '/cohort-timetable', title: 'Cohort Timetable', role: 'staff', start: '1. Check which cohort you’re viewing', reference: 'Read the cohort schedule', weekKeys: true },
+  { path: '/student-timetable', title: 'Student Timetable', role: 'staff', start: '1. Check which cohort you’re viewing', reference: 'Read the cohort schedule', weekKeys: true },
   { path: '/student-my-timetable-ui', title: 'Student My Timetable', role: 'student', start: '1. Find the day', reference: 'Read the timetable and week summary', weekKeys: true },
   { path: '/student-class-replacements', title: 'Class Replacements', role: 'student', start: '1. Find the original class', reference: 'Why a class may still be awaiting arrangement', weekKeys: false },
 ] as const;
@@ -24,6 +24,13 @@ for (const guide of guides) {
           test(`${theme}: readable guide and reachable controls`, async ({ page }, info) => {
             await page.addInitScript(value => localStorage.setItem('theme', value), theme);
             await page.goto(guide.path);
+            if (guide.path === '/student-timetable') {
+              await expect(page).toHaveTitle('Student Timetable — Class Replacement System');
+              await expect(page.getByRole('heading', { name: 'Student Timetable', exact: true })).toBeVisible();
+              await expect(page.locator('.nav-items a[href="/student-timetable"]')).toHaveText('Student Timetable');
+              await expect(page.locator('#navDrawer a[href="/student-timetable"]')).toHaveText('Student Timetable');
+              await expect(page.locator('#printHeader .print-title')).toHaveText('Student Timetable');
+            }
             const opener = page.getByRole('button', { name: 'How to use this page' });
             const dialog = page.getByRole('dialog', { name: /How to use this page/ });
             const start = dialog.getByRole('tab', { name: 'Getting started' });
@@ -43,7 +50,7 @@ for (const guide of guides) {
             await expect(start).toHaveAttribute('aria-selected', 'true');
             await expect(headerClose).toBeFocused();
             await expect(dialog.getByRole('heading', { name: guide.start })).toBeVisible();
-            if (guide.title === 'Cohort Timetable') {
+            if (guide.title === 'Student Timetable') {
               await expect(dialog.getByRole('tabpanel')).not.toContainText('the page is set to your own cohort');
             }
             await page.screenshot({ path: info.outputPath('getting-started.png'), animations: 'disabled' });
@@ -147,9 +154,11 @@ for (const guide of guides) {
 
 test.describe('Student route boundaries', () => {
   test.use({ storageState: STUDENT_AUTH, viewport: { width: 1440, height: 900 } });
-  test('Cohort Timetable remains staff-only', async ({ page }) => {
-    const response = await page.goto('/cohort-timetable');
-    expect(response?.status()).toBe(403);
+  test('Student Timetable and its old address remain staff-only', async ({ page }) => {
+    for (const path of ['/student-timetable', '/cohort-timetable']) {
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(403);
+    }
   });
 
   test('Class Replacements: Enter and Space open the focused row’s read-only details', async ({ page }) => {

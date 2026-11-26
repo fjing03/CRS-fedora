@@ -657,7 +657,7 @@ test.describe('Navigation: all public routes load', () => {
     { path: '/login/student', title: /Login/i },
     { path: '/login/staff', title: /Login/i },
     { path: '/my-timetable-ui', title: /My Timetable/ },
-    { path: '/cohort-timetable', title: /Cohort Timetable/ },
+    { path: '/student-timetable', title: /Student Timetable/ },
     { path: '/student-my-timetable-ui', title: /My Timetable/ },
     { path: '/my-replacements', title: /My Replacements/ },
     { path: '/my-request-history-ui', title: /My Replacements/ },

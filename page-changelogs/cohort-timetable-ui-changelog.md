@@ -1,3 +1,7 @@
+## 2026-11-26 — Use Student Timetable as the page name
+
+The lecturer-facing page now shows **Student Timetable** in the desktop and mobile navigation, browser tab, page heading, guide subtitle, and print header. The new address is `/student-timetable`; navigation and returns from Replacement Arrangement use it. Existing `/cohort-timetable` bookmarks still open the same page with their query strings intact. The cohort picker, access rules, and separate student-facing **Student My Timetable** page are unchanged.
+
 ## 2026-11-18 — updated How to use this page guide
 
 **Getting started** shows staff how to pick a cohort and read its schedule. **Full reference** explains ownership borders, staff-only actions, counts and printing. **Shortcuts** lists the existing week keys. The page remains staff-only.

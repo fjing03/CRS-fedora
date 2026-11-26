@@ -289,7 +289,7 @@ test.describe('Auto-logout: Staff only', () => {
 test.describe('Smoke: All pages load without 401/403', () => {
   const pages = [
     { path: '/my-timetable-ui', title: 'My Timetable' },
-    { path: '/cohort-timetable', title: 'Cohort Timetable' },
+    { path: '/student-timetable', title: 'Student Timetable' },
     { path: '/replacement-home-ui', title: 'Replacement' },
     { path: '/my-request-history-ui', title: 'My Replacements' },
     { path: '/student-my-timetable-ui', title: 'My Timetable' },

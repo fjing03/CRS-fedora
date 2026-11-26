@@ -82,7 +82,7 @@ class ReplacementArrangement extends Component
         'my-request-history' => '/my-replacements',
         'venue-timetable' => '/venue-timetable-ui',
         'my-timetable' => '/my-timetable-ui',
-        'cohort-timetable' => '/cohort-timetable',
+        'cohort-timetable' => '/student-timetable',
     ];
 
     /**

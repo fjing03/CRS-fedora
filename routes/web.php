@@ -38,7 +38,7 @@ $uiPages = [
         'nav' => 'my-timetable',
         'mw' => ['auth', 'role:lecturer'],
     ],
-    '/cohort-timetable' => [
+    '/student-timetable' => [
         'component' => CohortTimetable::class,
         'legacy' => 'ui-design-templates.CohortTimetable-UI-design-template',
         'nav' => 'cohort-timetables',
@@ -111,6 +111,9 @@ $uiPages = [
     ],
 ];
 
+// Keep existing bookmarks and their query strings on the same lecturer-only page.
+$uiPages['/cohort-timetable'] = $uiPages['/student-timetable'];
+
 foreach ($uiPages as $uri => $page) {
     $useComponent = ! config('app.mock_fallback') && class_exists($page['component']);
 
@@ -123,7 +126,7 @@ foreach ($uiPages as $uri => $page) {
 
 /* 2026-10-13 rename: keep old bookmarks/notes working — temporary safety
    redirect, removable in a later cleanup once nothing references the -ui URL */
-Route::redirect('/cohort-timetable-ui', '/cohort-timetable');
+Route::redirect('/cohort-timetable-ui', '/student-timetable');
 
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');

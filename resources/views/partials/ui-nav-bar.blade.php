@@ -13,7 +13,7 @@
             ['key'=>'replacement-history','label'=>'Class Replacements','href'=>'/student-class-replacements'],
         ] : array_values(array_filter([
             ['key'=>'my-timetable','label'=>'My Timetable','href'=>'/my-timetable-ui'],
-            ['key'=>'cohort-timetables','label'=>'Cohort Timetables','href'=>'/cohort-timetable'],
+            ['key'=>'cohort-timetables','label'=>'Student Timetable','href'=>'/student-timetable'],
             ['key'=>'venue-timetable','label'=>'Venue Timetable','href'=>'/venue-timetable-ui'],
             ['key'=>'replacement-arrangement','label'=>'My Replacements','href'=>'/my-replacements'],
             $isPl ? ['key'=>'request-approval','label'=>'Request Approval','href'=>'/request-approval-ui','badge'=>true] : null,
