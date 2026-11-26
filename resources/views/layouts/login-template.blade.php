@@ -170,38 +170,43 @@
             animation: fadeSlideUp 0.6s ease 0.2s both;
         }
 
-        /* ── Daily motivational quote (SDD `login-daily-quote`, 2026-11-19) ──
-           One athlete quote per weekday, under the title and above the form.
-           It is DECORATION, so it never wins space against the Log in button:
-           hidden below 769px wide or 840px tall to leave room for the form. `display` is toggled in CSS before first paint —
-           nothing measures, observes or animates it, so there is no jump.
-           The reveal MUST stay after the base rule (equal specificity, last
-           wins). Spacing is explicit because theme.css's `*` reset zeroes the
-           UA figure/blockquote margins. Tokens only — no new colour. */
+        /* Daily quote: keep the visibility gate ahead of the form’s space.
+           Only the decorative rule and portrait move; the copy never waits. */
         .login-quote {
             display: none;
+            position: relative;
             margin: 0 0 16px;
-            text-align: center;
+            padding: 10px 12px 10px 16px;
+            border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+            background: color-mix(in srgb, var(--color-surface-variant) 55%, transparent);
+            text-align: start;
         }
 
+        .login-quote::before {
+            content: '';
+            position: absolute;
+            inset-block: 0;
+            inset-inline-start: 0;
+            width: 2px;
+            background: var(--color-on-primary-container);
+            transform-origin: top;
+        }
+        .light .login-quote::before { background: var(--color-primary); }
+
         .login-quote blockquote {
-            margin: 0 auto;
-            max-width: 36ch;
-            font-size: 12.5px;
+            margin: 0;
+            max-width: 43ch;
+            font-size: 13px;
             line-height: 1.55;
-            /* Light mode measured 3.17:1 with --color-on-surface-variant at this
-               size (the card is translucent over a bright photo), below the 4.5:1
-               floor. `--color-on-surface` is the pre-agreed fallback in the lane
-               spec: same size, same quiet tone, readable in both themes. */
             color: var(--color-on-surface);
-            text-wrap: balance;
+            text-wrap: pretty;
         }
 
         .login-quote figcaption {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            margin-top: 10px;
+            margin-top: 8px;
             font-size: 11px;
             font-weight: 600;
             letter-spacing: 0.3px;
@@ -213,11 +218,11 @@
 
         /* The ring lives on the wrapper so the 60% ink fade cannot fade it, and
            so the dark theme's `invert` cannot recolour it. box-shadow keeps the
-           ring out of layout — the avatar stays a 32px square. */
+           ring out of layout. */
         .login-quote-avatar {
             display: inline-flex;
-            width: 32px;
-            height: 32px;
+            width: 27px;
+            height: 27px;
             border-radius: 50%;
             overflow: hidden;
             box-shadow: 0 0 0 1px var(--color-outline);
@@ -238,6 +243,18 @@
 
         @media (min-width: 769px) and (min-height: 840px) {
             .login-quote { display: block; }
+        }
+        @media (min-width: 769px) and (min-height: 840px) and (prefers-reduced-motion: no-preference) {
+            .login-quote::before { animation: login-quote-rule 380ms cubic-bezier(.2, .7, .28, 1) both; }
+            .login-quote-avatar { animation: login-quote-portrait 430ms cubic-bezier(.2, .7, .28, 1) both; }
+        }
+        @keyframes login-quote-rule {
+            from { transform: scaleY(0); }
+            to { transform: scaleY(1); }
+        }
+        @keyframes login-quote-portrait {
+            from { transform: translateY(3px); opacity: .45; }
+            to { transform: translateY(0); opacity: 1; }
         }
 
         .input-group {

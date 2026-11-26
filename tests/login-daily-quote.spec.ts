@@ -7,11 +7,10 @@ import { test, expect } from '@playwright/test';
  * `dependencies: ['setup']` and `auth.setup.ts` performs four REAL logins, so a
  * default run would log in four times just to look at a login page.
  *
- *   CRS_BASE=http://127.0.0.1:8000 npx playwright test tests/login-daily-quote.spec.ts \
- *     --project=chromium --no-deps
+ *   CRS_MODE=testing CRS_BASE=http://127.0.0.1:8030 npx playwright test \
+ *     tests/login-daily-quote.spec.ts --project=chromium --no-deps
  *
- * Never point this at :8030 (the manual lane). Nothing here submits a form,
- * logs in, or writes anything.
+ * Nothing here submits a form or signs in.
  *
  * The day is whatever today is on the CAMPUS clock; the spec therefore asserts
  * the STRUCTURE and the visible names, not a specific athlete — the seven-day
@@ -22,10 +21,10 @@ const ROUTES = ['/login/staff', '/login/student'];
 
 /** Viewports: the two gate edges, a normal desktop, and a phone. */
 const DESKTOP = { width: 1440, height: 900 };
-const LAPTOP = { width: 1280, height: 800 };
-const GATE_IN = { width: 769, height: 700 };   // exactly on the gate -> visible
-const GATE_OUT_W = { width: 768, height: 800 }; // one px narrow -> hidden
-const GATE_OUT_H = { width: 769, height: 699 }; // one px short -> hidden
+const LAPTOP = { width: 1280, height: 850 };
+const GATE_IN = { width: 769, height: 840 };    // exactly on the gate -> visible
+const GATE_OUT_W = { width: 768, height: 840 }; // one px narrow -> hidden
+const GATE_OUT_H = { width: 769, height: 839 }; // one px short -> hidden
 const PHONE = { width: 390, height: 844 };
 
 /**
@@ -94,7 +93,7 @@ test.describe('login daily quote — visibility gates', () => {
 });
 
 test.describe('login daily quote — the button must stay above the fold', () => {
-  test('at exactly 769x700 the Log in button is fully inside the viewport', async ({ page }) => {
+  test('at exactly 769x840 the Log in button is fully inside the viewport', async ({ page }) => {
     await page.setViewportSize(GATE_IN);
     await page.goto('/login/staff');
     await settleAnimations(page);
@@ -106,13 +105,13 @@ test.describe('login daily quote — the button must stay above the fold', () =>
 
     // the measurement the spec's contingency is written against
     console.log(
-      `[fold] 769x700 button bottom=${Math.round(box!.y + box!.height)} / viewport 700`,
+      `[fold] 769x840 button bottom=${Math.round(box!.y + box!.height)} / viewport ${GATE_IN.height}`,
     );
 
     expect(
       Math.round(box!.y + box!.height),
       'the quote pushed the Log in button past the fold at the gate size',
-    ).toBeLessThanOrEqual(700);
+    ).toBeLessThanOrEqual(GATE_IN.height);
   });
 
   test('the quote never overlaps the title or the form', async ({ page }) => {
@@ -131,6 +130,32 @@ test.describe('login daily quote — the button must stay above the fold', () =>
     expect(quote!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
     expect(quote!.y + quote!.height).toBeLessThanOrEqual(firstInput!.y + 1);
   });
+});
+
+test('only the decorative quote details animate, unless reduced motion is requested', async ({ page }) => {
+  await page.setViewportSize(GATE_IN);
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/login/student');
+    const quote = page.locator('.login-quote');
+    await expect(quote).toBeVisible();
+    const styles = await quote.evaluate(el => {
+      const motion = (style: CSSStyleDeclaration) => [style.animationName, style.animationDuration, style.animationIterationCount];
+      return {
+        rule: motion(getComputedStyle(el, '::before')),
+        portrait: motion(getComputedStyle(el.querySelector('.login-quote-avatar')!)),
+        text: [el.querySelector('blockquote'), el.querySelector('figcaption')].map(node => getComputedStyle(node!).animationName),
+      };
+    });
+    expect(styles.text).toEqual(['none', 'none']);
+    if (reducedMotion === 'reduce') {
+      expect(styles.rule[0]).toBe('none');
+      expect(styles.portrait[0]).toBe('none');
+    } else {
+      expect(styles.rule).toEqual(['login-quote-rule', '0.38s', '1']);
+      expect(styles.portrait).toEqual(['login-quote-portrait', '0.43s', '1']);
+    }
+  }
 });
 
 test.describe('login daily quote — both themes', () => {

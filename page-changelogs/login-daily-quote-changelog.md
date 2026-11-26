@@ -5,6 +5,10 @@
 **Scope:** Both live login pages (`/login/staff`, `/login/student`), which share
 `layouts/login-template.blade.php`. No DB, no migration, no new dependency, no JS file.
 
+## 2026-11-26 — margin note with a short ink reveal
+
+Both login pages show the daily quote as a left-aligned note. The leading rule and portrait animate once; the text never waits. Reduced motion shows the finished note without animation. The quote still stays hidden on phones and short screens.
+
 ## 2026-11-19 — tighten the gap before the form
 
 Reduced the quote’s bottom margin from 24px to 16px. The rendered gap from the attribution to the ID label is 20px instead of 28px on both login pages. Verified at 1440×900 and 769×840 in both themes; the phone layout stays unchanged when the quote is hidden.
