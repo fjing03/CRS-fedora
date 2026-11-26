@@ -171,7 +171,7 @@
         }
 
         /* Daily quote: keep the visibility gate ahead of the form’s space.
-           Only the decorative rule and portrait move; the copy never waits. */
+           Only the handwritten artwork moves; the copy never waits. */
         .login-quote {
             display: none;
             position: relative;
@@ -189,7 +189,6 @@
             inset-inline-start: 0;
             width: 2px;
             background: var(--color-on-primary-container);
-            transform-origin: top;
         }
         .light .login-quote::before { background: var(--color-primary); }
 
@@ -241,20 +240,27 @@
         }
         .light .login-quote-avatar img { filter: none; }
 
+        .login-quote-signature {
+            display: block;
+            inline-size: auto;
+            block-size: 24px;
+            min-inline-size: 0;
+            max-inline-size: 128px;
+            margin-inline-start: 4px;
+            color: var(--color-on-primary-container);
+        }
+
         @media (min-width: 769px) and (min-height: 840px) {
             .login-quote { display: block; }
         }
         @media (min-width: 769px) and (min-height: 840px) and (prefers-reduced-motion: no-preference) {
-            .login-quote::before { animation: login-quote-rule 380ms cubic-bezier(.2, .7, .28, 1) both; }
-            .login-quote-avatar { animation: login-quote-portrait 430ms cubic-bezier(.2, .7, .28, 1) both; }
+            .login-quote-signature path {
+                animation: login-quote-ink var(--ink-duration) linear var(--ink-start) both;
+            }
         }
-        @keyframes login-quote-rule {
-            from { transform: scaleY(0); }
-            to { transform: scaleY(1); }
-        }
-        @keyframes login-quote-portrait {
-            from { transform: translateY(3px); opacity: .45; }
-            to { transform: translateY(0); opacity: 1; }
+        @keyframes login-quote-ink {
+            from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+            to { stroke-dasharray: 1; stroke-dashoffset: 0; }
         }
 
         .input-group {

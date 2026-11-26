@@ -132,28 +132,60 @@ test.describe('login daily quote — the button must stay above the fold', () =>
   });
 });
 
-test('only the decorative quote details animate, unless reduced motion is requested', async ({ page }) => {
+test('the signature writes in order without moving the quote or form', async ({ page }) => {
   await page.setViewportSize(GATE_IN);
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/login/student');
     const quote = page.locator('.login-quote');
     await expect(quote).toBeVisible();
+    const signature = quote.locator('.login-quote-signature');
+    await expect(signature).toBeVisible();
+    await expect(signature).toHaveAttribute('aria-hidden', 'true');
+    await expect(quote.locator('figcaption > span').last()).toBeVisible();
+
     const styles = await quote.evaluate(el => {
-      const motion = (style: CSSStyleDeclaration) => [style.animationName, style.animationDuration, style.animationIterationCount];
+      const paths = [...el.querySelectorAll('.login-quote-signature path')];
+      const animations = paths.flatMap(path => path.getAnimations());
+      const offset = (path: Element) => parseFloat(getComputedStyle(path).strokeDashoffset);
+      const position = () => [el, document.getElementById('loginBtn')!].map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height];
+      });
+      const before = position();
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 100;
+      }
+      const early = [offset(paths[0]), offset(paths.at(-1)!)];
+      for (const animation of animations) animation.currentTime = 750;
+      const finished = paths.every(path => offset(path) === 0);
+      const still = JSON.stringify(position()) === JSON.stringify(before);
+
       return {
-        rule: motion(getComputedStyle(el, '::before')),
-        portrait: motion(getComputedStyle(el.querySelector('.login-quote-avatar')!)),
+        rule: getComputedStyle(el, '::before').animationName,
+        portrait: getComputedStyle(el.querySelector('.login-quote-avatar')!).animationName,
         text: [el.querySelector('blockquote'), el.querySelector('figcaption')].map(node => getComputedStyle(node!).animationName),
+        animationNames: [...new Set(paths.map(path => getComputedStyle(path).animationName))],
+        iterations: [...new Set(paths.map(path => getComputedStyle(path).animationIterationCount))],
+        early, finished, still,
+        endTime: Math.max(0, ...animations.map(animation => animation.effect!.getComputedTiming().endTime)),
       };
     });
+    expect(styles.rule).toBe('none');
+    expect(styles.portrait).toBe('none');
     expect(styles.text).toEqual(['none', 'none']);
+    expect(styles.still).toBe(true);
+    expect(styles.finished).toBe(true);
     if (reducedMotion === 'reduce') {
-      expect(styles.rule[0]).toBe('none');
-      expect(styles.portrait[0]).toBe('none');
+      expect(styles.animationNames).toEqual(['none']);
+      expect(styles.early).toEqual([0, 0]);
     } else {
-      expect(styles.rule).toEqual(['login-quote-rule', '0.38s', '1']);
-      expect(styles.portrait).toEqual(['login-quote-portrait', '0.43s', '1']);
+      expect(styles.animationNames).toEqual(['login-quote-ink']);
+      expect(styles.iterations).toEqual(['1']);
+      expect(styles.early[0]).toBeLessThan(1);
+      expect(styles.early[1]).toBe(1);
+      expect(styles.endTime).toBeCloseTo(750, 1);
     }
   }
 });

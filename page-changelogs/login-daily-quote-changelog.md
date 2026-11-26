@@ -5,6 +5,10 @@
 **Scope:** Both live login pages (`/login/staff`, `/login/student`), which share
 `layouts/login-template.blade.php`. No DB, no migration, no new dependency, no JS file.
 
+## 2026-11-26 — the author’s name writes itself
+
+Both login pages keep the plain author name and portrait visible while an original handwritten rendering of the name draws beside them. The CSS-only strokes finish in 750ms, replacing the rule and portrait entrance. Reduced motion shows the finished lettering immediately. The 769×840 quote gate and Log in button position are unchanged. Verified across both roles and themes with all seven names.
+
 ## 2026-11-26 — margin note with a short ink reveal
 
 Both login pages show the daily quote as a left-aligned note. The leading rule and portrait animate once; the text never waits. Reduced motion shows the finished note without animation. The quote still stays hidden on phones and short screens.

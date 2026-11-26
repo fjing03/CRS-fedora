@@ -19,6 +19,7 @@
                 <img src="/images/quotes/{{ $quote['avatar'] }}" width="32" height="32" alt="" aria-hidden="true">
             </span>
             <span>{{ $quote['author'] }}</span>
+            @includeIf('partials.login-quote-signatures.'.pathinfo($quote['avatar'], PATHINFO_FILENAME))
         </figcaption>
     </figure>
 @endif
