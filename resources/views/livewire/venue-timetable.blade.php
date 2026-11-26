@@ -512,6 +512,13 @@
         }
         /* Sunday / public-holiday empties: the shipped red day column
            (prototype `.venue-slot.off-day`), never bookable, never relabelled. */
+        /* An occupied holiday cell gets its tint from the event, not both layers. */
+        @media screen {
+            .tt-responsive[data-tt-page="venue"] .timetable td.hour-cell.offday-slot:has(> .event-block) {
+                background: transparent;
+            }
+        }
+
         .tt-responsive[data-tt-page="venue"] .v-off {
             background: var(--color-error-container);
             color: var(--color-on-error-container);
@@ -2072,6 +2079,7 @@
                 opts = opts || {};
                 if (!day) return null;
                 if (day.sunday || day.holiday) {
+                    if (day.holiday && !day.sunday && opts.hasPlacedEvent) return null;
                     var off = document.createElement('div');
                     off.className = 'cell-content v-off';
                     var offLabel = document.createElement('span');

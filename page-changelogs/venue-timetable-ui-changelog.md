@@ -1,3 +1,7 @@
+## 2026-11-26 — holiday backgrounds stay out of occupied slots
+
+On desktop, holiday classes no longer sit on top of a second red tint. On phones and tablets, PH markers appear only in empty half-hours, not through class cards. Holiday class styling, Sunday markers and booking rules are unchanged.
+
 ## 2026-11-26 — stronger fills identify your classes
 
 Your classes use a stronger shade of the same status colour on desktop and responsive grids. Other lecturers’ classes keep the softer fill, and both use the same thin border. The on-screen legend shows the two fills. Booking and print are unchanged.

@@ -8492,6 +8492,14 @@ const TimetableResponsive = {
                         'calc(100% * ' + col.lanes + ' / ' + col.total + ')';
                 }
                 if (typeof cfg.freeCell === 'function') {
+                    if (col.day && col.day.holiday) {
+                        // Use the same placement and span as the cards painted over these cells.
+                        ctx.hasPlacedEvent = col.lay.placed.some(function (p) {
+                            var eventStart = Number(p.event.start);
+                            var span = Math.max(1, p.span || (p.event.end - eventStart + 1));
+                            return slot >= eventStart && slot < eventStart + span;
+                        });
+                    }
                     try {
                         var freeNode = cfg.freeCell(di0, slot, col.day, gcell, ctx);
                         if (freeNode) {
