@@ -29,7 +29,12 @@
         @endforeach
     </div>
     @if(!empty($ownershipHint))
-        @if(is_array($ownershipHint))
+        @if($ownershipHint === 'fill')
+            <span class="legend-ownership-hint legend-ownership-fill">
+                <span><span class="osd-demo osd-fill-own" aria-hidden="true"></span> Stronger fill = your classes</span>
+                <span><span class="osd-demo osd-fill-other" aria-hidden="true"></span> Softer fill = other lecturers’ classes</span>
+            </span>
+        @elseif(is_array($ownershipHint))
             {{-- A page whose "others" border is not the 0.5px hairline passes
                  its own list — e.g. the arrangement grid, where others = no
                  border at all — so the bar never claims a style the page does

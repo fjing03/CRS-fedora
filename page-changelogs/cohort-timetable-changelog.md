@@ -1,3 +1,7 @@
+## 2026-11-26 — stronger fills identify your classes
+
+Your classes use a stronger shade of the same status colour on desktop and responsive grids. Other lecturers’ classes keep the softer fill, and both use the same thin border. The on-screen legend shows the two fills. Print is unchanged.
+
 ## 2026-11-19 — Summary Card numbers are clearer in both themes
 
 Status numbers use more readable foregrounds from the existing colour families. Card fills, borders, labels and counts are unchanged.

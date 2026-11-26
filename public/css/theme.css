@@ -7627,6 +7627,60 @@ body.tt-sheet-open:has(.tt-responsive) {
     }
 }
 
+/* Mixed timetables: hue is status; a stronger fill marks the viewer's classes.
+   Print and personal timetables retain their own encoding. */
+@media screen {
+    .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"]) {
+        --tt-own-normal-fill: color-mix(in srgb, var(--color-success) 80%, var(--color-surface));
+        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 85%, var(--color-surface));
+        --tt-own-replacement-fill: color-mix(in srgb, var(--color-primary) 80%, var(--color-on-primary-container));
+        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 90%, var(--color-surface));
+    }
+    .light .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"]) {
+        --tt-own-normal-fill: color-mix(in srgb, var(--color-success) 70%, var(--color-surface));
+        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 95%, var(--color-surface));
+        --tt-own-replacement-fill: color-mix(in srgb, var(--color-primary) 55%, var(--color-surface));
+        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 60%, var(--color-surface));
+    }
+
+    .tt-responsive[data-tt-mode]:is([data-tt-page="cohort"], [data-tt-page="venue"]) .event-block:is(
+        .event-mine, .event-mine-pending, .event-mine-replacement, .event-conflict,
+        .event-others, .event-others-pending, .event-others-replacement, .event-public-holiday,
+        .cohort-mine, .cohort-others
+    ) {
+        border: 0.5px solid var(--color-outline-strong);
+    }
+    .tt-responsive[data-tt-mode]:is([data-tt-page="cohort"], [data-tt-page="venue"])
+    :is(.event-block:is(.event-mine, .cohort-mine.event-normal), .osd-fill-own) {
+        background: var(--tt-own-normal-fill);
+        color: var(--color-on-surface);
+    }
+    .tt-responsive[data-tt-mode]:is([data-tt-page="cohort"], [data-tt-page="venue"])
+    .event-block:is(.event-mine-pending, .cohort-mine.event-pending) {
+        background: var(--tt-own-pending-fill);
+        color: var(--color-on-tertiary);
+    }
+    .tt-responsive[data-tt-mode]:is([data-tt-page="cohort"], [data-tt-page="venue"])
+    .event-block:is(.event-mine-replacement, .cohort-mine.event-replacement) {
+        background: var(--tt-own-replacement-fill);
+        color: var(--color-on-surface);
+    }
+    .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"]) .event-block.event-conflict {
+        background: var(--tt-own-conflict-fill);
+        color: var(--color-on-surface);
+    }
+    .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"])
+    .event-block:is(.event-mine, .event-mine-pending, .event-mine-replacement, .event-conflict, .cohort-mine)
+    :is(.ev-venue, .ev-time, .ev-note, .tt-course, .tt-note, .tt-status, .tt-overlap) {
+        color: inherit;
+        opacity: 1;
+    }
+    .legend-ownership-fill .osd-fill-other { background: var(--color-success-container); }
+    .legend-ownership-fill .osd-demo { border: 0.5px solid var(--color-outline-strong); }
+    .legend-ownership-fill { flex-wrap: wrap; }
+    .legend-ownership-fill > span { display: inline-flex; align-items: center; gap: 4px; }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    TIMETABLE PRINT v2 — the paper surface (SDD timetable-print-v2, 2026-11-16)
 

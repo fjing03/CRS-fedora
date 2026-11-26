@@ -790,7 +790,7 @@
     <!-- ─── Legend Bar ─── 5 items + ownership hint (venue-event-blocks-db design §2,
          frozen upstream design at f8b35a2). Available tip stays honest for the
          read-only page (booking = Slice B); swatches carry real block classes. -->
-    @include('partials.ui-legend-bar', ['ownershipHint' => true, 'wrapLegendTips' => true, 'legendHints' => [
+    @include('partials.ui-legend-bar', ['ownershipHint' => 'fill', 'wrapLegendTips' => true, 'legendHints' => [
         'hover' => 'Hover over a legend item to see what it means.',
         'touch' => 'Tap a legend item to see what it means.',
     ], 'items' => [

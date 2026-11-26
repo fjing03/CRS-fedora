@@ -1,0 +1,11 @@
+# Stronger fill for your classes on mixed timetables
+
+Status: applied and verified. The user approved the browser preview and asked to apply it to every status. The independent compact review timed out without a verdict. The user explicitly waived review for this change.
+
+- On Cohort and Venue Timetable screens only, give viewer-owned events a stronger fill in the existing status family: Normal green, Pending amber, Replacement blue, and Conflict / cancelled / public-holiday events red. Own and other events use the same thin neutral outline. Do not recolour empty public-holiday/available cells, selection overlays, or change ownership checks, status precedence, schedules or booking.
+- Preserve the approved Normal preview as the starting point; tune other families per theme for a visible lightness change and at least 4.5:1 for text on the stronger fills, including venue/time text. Use existing theme tokens. Replace only the Cohort/Venue screen legend’s old border-thickness instruction with matching stronger/softer fill examples. Personal timetables, Arrangement, and the separate print palette/key remain unchanged.
+- Verify served mixed examples on desktop and responsive cards on both pages and themes. If live data lack statuses, exercise the existing renderer/classes with browser-only cases, clearly labelled. Check all four families, cancelled/PH mapping and isolation. Targeted verification only; no database changes.
+
+Approved browser-only preview: `/tmp/crs-own-fill-preview/` (Normal, actual Cohort and Venue B111 events, 1440px/390px, light/dark). The approved visual direction uses fill strength, not a thicker border or added badge.
+
+Verified: eight served captures on Cohort and Venue (1440 desktop and 390 touch, light and dark) showed real own/other Normal pairs with different fills and matching thin borders. Browser-only cases used the actual responsive renderer for all six statuses: strongest-fills text minimum 4.96:1; paired fill separation minimum 1.67:1. Existing Venue desktop/window style parity and print-key receipts passed. Eleven Playwright checks including auth passed; Pint and PHPStan passed. Captures and receipts: `/tmp/crs-timetable-ownership-fill/`.

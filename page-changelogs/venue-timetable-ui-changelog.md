@@ -1,3 +1,7 @@
+## 2026-11-26 — stronger fills identify your classes
+
+Your classes use a stronger shade of the same status colour on desktop and responsive grids. Other lecturers’ classes keep the softer fill, and both use the same thin border. The on-screen legend shows the two fills. Booking and print are unchanged.
+
 ## 2026-11-19 — make the colour key easier to find and read
 
 The phone and tablet button now says **Legend & summary**. The legend explains whether to tap or hover over an item, with clearer contrast in both themes. Longer explanations wrap to fit narrow screens. The desktop legend remains inline, and the print key is unchanged.

@@ -275,7 +275,7 @@
 
     <!-- ─── Legend Bar ─── frozen 4-item block-class legend (the user's Replacement chip, 2026-10-25) + ownership hint (all-pages-design-parity) -->
     @include('partials.ui-legend-bar', [
-        'ownershipHint' => true,
+        'ownershipHint' => 'fill',
         'items' => [
             ['class' => 'event-normal', 'label' => 'Normal', 'tip' => 'Scheduled class with no issues'],
             ['class' => 'event-replacement', 'label' => 'Replacement', 'tip' => 'Approved replacement session — the class ran at its NEW slot (an approved request renders here as the dark block)'],
