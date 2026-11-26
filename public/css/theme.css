@@ -7627,6 +7627,13 @@ body.tt-sheet-open:has(.tt-responsive) {
     }
 }
 
+/* Personal timetables: all on-screen events use a thin border. */
+@media screen {
+    .tt-responsive:is([data-tt-page="staff"], [data-tt-page="student"]) .event-block {
+        border-width: 0.5px;
+    }
+}
+
 /* Mixed timetables: hue is status; a stronger fill marks the viewer's classes.
    Print and personal timetables retain their own encoding. */
 @media screen {

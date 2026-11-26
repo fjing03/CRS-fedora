@@ -1,3 +1,7 @@
+## 2026-11-26 — thin event borders on screen
+
+All event blocks use a 0.5px border on desktop and mobile, including Replacement blocks. Status colours and print are unchanged. The owner approved skipping formal review for this CSS-only change.
+
 ## 2026-11-19 — Summary Card numbers are clearer in both themes
 
 Status numbers use more readable foregrounds from the existing colour families. Card fills, borders, labels and counts are unchanged.
