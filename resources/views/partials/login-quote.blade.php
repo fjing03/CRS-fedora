@@ -4,9 +4,11 @@
     Receives `$quote` from the layout — the partial never reads the clock or the
     config itself, so both login pages resolve the day exactly once.
 
-    The avatar is decorative (`alt=""` + `aria-hidden`): the visible author name
-    in the figcaption carries the attribution, and repeating it in an `alt`
-    would announce the same thing twice.
+    The avatar is decorative (`alt=""` + `aria-hidden`): the attribution is the
+    author's handwriting, shown by the signature partial named after the avatar.
+    That SVG is decorative too, so the author's printed name stays in the
+    accessible tree as visually hidden text — and is shown openly on any future
+    quote that has no signature yet, so attribution is never lost.
 --}}
 @if ($quote)
     <figure class="login-quote">
@@ -18,8 +20,13 @@
             <span class="login-quote-avatar">
                 <img src="/images/quotes/{{ $quote['avatar'] }}" width="32" height="32" alt="" aria-hidden="true">
             </span>
-            <span>{{ $quote['author'] }}</span>
-            @includeIf('partials.login-quote-signatures.'.pathinfo($quote['avatar'], PATHINFO_FILENAME))
+            @php($signature = 'partials.login-quote-signatures.'.pathinfo($quote['avatar'], PATHINFO_FILENAME))
+            @if (view()->exists($signature))
+                <span class="sr-only">{{ $quote['author'] }}</span>
+                @include($signature)
+            @else
+                <span>{{ $quote['author'] }}</span>
+            @endif
         </figcaption>
     </figure>
 @endif
