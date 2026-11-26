@@ -23,6 +23,17 @@ Add **Venue rules** to the existing **How to use this page** modal on Replacemen
 2. On `class_replacement_testing`, verify the existing venue and course/slot flows on desktop and compact touch phone, both themes: no occurrence, module-only fallback, valid explicit choice, valid pin/handoff, room switch, cancelled room-switch confirmation, and changing session type within the same module when a suitable existing fixture is available. Use isolated/read-only display checks for missing or filtered cases; report any live fixture gaps instead of changing request data. Verify text follows the current pair, not a previous venue, a candidate awaiting confirmation, or the module’s default facts.
 3. Open and close the tab with an unsent slot selected: selection, dates, venue, and submission readiness must stay unchanged. Verify default tab, keyboard focus, Escape, desktop `?`, mobile visibility and pinned controls, readable wrapping without clipping, and no changes to Venue Timetable’s guide. No request is submitted. Inspect the rendered hierarchy and wording with Impeccable.
 
+## Copy refinement (2026-11-26, approved)
+
+The first shipped wording read ambiguously in the panel. Approved changes, copy only:
+
+- The class line leads with **Original class** and adds the weekday (`Thu 4 Feb 2027`), so the date is never read as the replacement being arranged.
+- Every session-type verdict names the class's own type (`Your Tutorial (T) is allowed — it is a standard type for this room.`). The room's list reads **Standard types for this room**, ending the second, conflicting use of “default”; the list now reads as the verdict's reason.
+- Capacity states the arithmetic instead of a verdict: `This room seats 35. Your class has 18 students, so 17 seats stay free.`, with separate wording for exact fit, over capacity, and a missing capacity or headcount. No sentence promises seats later.
+- The scope line moved directly under the class and names what the tab does not check: free times, lecturer clashes and cohort clashes. The verdict no longer says “this guide”; the untouched parts are the grid behind it.
+
+No rule, boolean, precedence or state change; the four display states and their precedence are as reviewed. Receipts: `tests/arrangement-venue-rules.spec.ts` (9/9) and the unchanged logic spec.
+
 ## Proposal review
 
 Independent review passed. The final proposal specifies exact occurrence and pick/pin precedence, partial programme data display, and a before/after comparison of both picker verdict functions.

@@ -28,6 +28,10 @@ The submission path is untouched: same values from the same sources, same “Yes
 book) and `date` (the week calendar marked with the day’s dot) in the existing 13px /
 `currentColor` / `stroke-width: 2` vocabulary.
 
+## 2026-11-26 — clearer venue rules wording
+
+**Venue rules** now names the class it describes as the **Original class**, with the weekday and date, so the date is not mistaken for the replacement being arranged. Each verdict names the class's own session type, and the room's list reads **Standard types for this room** instead of a second use of “default”. Capacity states the arithmetic — room seats, class size and the difference — rather than an “enough seats” verdict. The scope line moved under the class and now names what the tab leaves unchecked: free times, lecturer clashes and cohort clashes.
+
 ## 2026-11-18 — explain the selected room in the guide
 
 **How to use this page → Venue rules** explains the current room’s default session types, any programme restriction, and seat capacity. Once an original slot is chosen or validly pinned, it explains permission and capacity for that exact class. It does not check whether a replacement time is free, change the venue list, or touch an unsent selection. On compact phones the arrangement footer no longer extends past the viewport and pulls the guide sheet sideways.

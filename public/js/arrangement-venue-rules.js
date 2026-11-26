@@ -78,6 +78,7 @@ var ArrangementVenueRules = (function () {
             defaultTypes,
             defaultsAvailable,
             typeName: typeNames[session?.type] || 'Unknown session type',
+            typeKnown: !!typeNames[session?.type],
             permission: session && roomType ? typePermission(rule, session.type, roomType, room.code, selected.moduleCode) : 'unavailable',
             programme: programmeSummary(rule, room.code, session?.cohorts),
             seatCount,

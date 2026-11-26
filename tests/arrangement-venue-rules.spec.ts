@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const PATH = '/replacement-arrangement';
 const ARRIVAL = `${PATH}?session=67&week=14&from=replacement-home`;
@@ -15,6 +15,16 @@ async function openVenueRules(page: Page, touch = false) {
   return { dialog, opener, rules: dialog.getByRole('tabpanel', { name: 'Venue rules' }) };
 }
 
+/** The line states three numbers and must never disagree with itself. */
+async function spareSeats(rules: Locator) {
+  const text = await rules.locator('[data-rules-field="capacity"]').innerText();
+  const match = text.match(/^This room seats (\d+)\. Your class has (\d+) students?, so (\d+) seats? stay free\.$/);
+  expect(match, text).not.toBeNull();
+  const [, seats, students, spare] = match!.map(Number);
+  expect(spare).toBe(seats - students);
+  return { seats, students, spare };
+}
+
 for (const theme of ['light', 'dark']) {
   test(`desktop ${theme}: a room-only explanation before an original class is selected`, async ({ page }, info) => {
     await page.addInitScript(value => localStorage.setItem('theme', value), theme);
@@ -23,9 +33,10 @@ for (const theme of ['light', 'dark']) {
     await expect(dialog.getByRole('tab')).toHaveText(['Getting started', 'Full reference', 'Venue rules', 'Shortcuts']);
     await expect(rules.getByRole('heading', { name: /B103/ })).toBeVisible();
     await expect(rules.getByText('Choose an original slot', { exact: false })).toBeVisible();
-    await expect(rules.getByText(/Default session types:/)).toBeVisible();
-    await expect(rules.getByText('35 seats.', { exact: true })).toBeVisible();
-    await expect(rules.getByText('Permitted by default', { exact: false })).toHaveCount(0);
+    await expect(rules.getByText(/Standard types for this room:/)).toBeVisible();
+    await expect(rules.getByText('This room seats 35.', { exact: true })).toBeVisible();
+    await expect(rules.getByText('Your Tutorial (T) is allowed', { exact: false })).toHaveCount(0);
+    await expect(rules.getByText('Room rules only.', { exact: false })).toBeVisible();
     await page.screenshot({ path: info.outputPath('room-only.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -45,8 +56,8 @@ test.describe('ordinary lecturer', () => {
     const { rules } = await openVenueRules(page);
     await expect(rules.getByRole('heading', { name: /B110/ })).toBeVisible();
     await expect(rules.getByText(/AMCS2093.*Lecture \(L\)/)).toBeVisible();
-    await expect(rules.getByText('Permitted by default for this room.')).toBeVisible();
-    await expect(rules.getByText(/80 seats for 33 students/)).toBeVisible();
+    await expect(rules.getByText('Your Lecture (L) is allowed — it is a standard type for this room.')).toBeVisible();
+    expect((await spareSeats(rules)).seats).toBe(80);
     await expect(rules.getByRole('table')).toHaveCount(0);
   });
 });
@@ -62,8 +73,8 @@ test.describe('compact touch', () => {
       const close = dialog.locator('.btn-close-modal');
       await expect(dialog.getByRole('tab')).toHaveText(['Getting started', 'Full reference', 'Venue rules']);
       await expect(rules.getByRole('heading', { name: /B100/ })).toBeVisible();
-      await expect(rules.getByText(/AMSE2003.*Lecture \(L\).*24 Dec 2026/)).toBeVisible();
-      await expect(rules.getByText('Permitted by default for this room.')).toBeVisible();
+      await expect(rules.getByText(/^Original class · AMSE2003 .* · Lecture \(L\) · \w{3} \d{1,2} \w{3} \d{4}$/)).toBeVisible();
+      await expect(rules.getByText('Your Lecture (L) is allowed — it is a standard type for this room.')).toBeVisible();
       await close.tap();
 
       const context = page.locator('[data-arrangement-mobile-context]');
@@ -71,16 +82,17 @@ test.describe('compact touch', () => {
         await page.locator('[data-arrangement-mobile-context-summary]').tap();
       }
       await page.locator('#slotTrigger').tap();
-      await page.locator('.slot-dd-item').filter({ hasText: /\(P\) Week 14/ }).tap();
+      // The practical row is fixture data; the semester reset moves its week.
+      await page.locator('.slot-dd-item').filter({ hasText: /\(P\) Week/ }).first().tap();
       const picker = page.locator('#buildingSelectorDropdown .venue-dd-trigger');
       await picker.tap();
       await page.locator('#arrangementMobileVenue [data-venue-code="B006"]').tap();
       await openVenueRules(page, true);
       await expect(rules.getByRole('heading', { name: /B006/ })).toBeVisible();
-      await expect(rules.getByText(/AMSE2003.*Practical \(P\).*25 Dec 2026/)).toBeVisible();
+      await expect(rules.getByText(/^Original class · AMSE2003 .* · Practical \(P\) · \w{3} \d{1,2} \w{3} \d{4}$/)).toBeVisible();
       await expect(rules.getByText(/Every cohort must be from.*DFT, DSF, RSD/)).toBeVisible();
       await expect(rules.getByText('All cohorts in this class meet the programme rule.')).toBeVisible();
-      await expect(rules.getByText(/32 seats for 15 students/)).toBeVisible();
+      expect((await spareSeats(rules)).seats).toBe(32);
       const pane = dialog.locator('.modal-body');
       expect(await pane.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await expect.poll(() => dialog.locator('.modal--guide').evaluate(el => {
@@ -89,7 +101,7 @@ test.describe('compact touch', () => {
         return rect.left >= viewport.offsetLeft - 1 && rect.right <= viewport.offsetLeft + viewport.width + 1;
       })).toBe(true);
       await page.screenshot({ path: info.outputPath('selected-class.png'), animations: 'disabled' });
-      await rules.getByText('This guide doesn’t check', { exact: false }).scrollIntoViewIfNeeded();
+      await rules.locator('[data-rules-field="capacity"]').scrollIntoViewIfNeeded();
       await expect(close).toBeInViewport({ ratio: 0.99 });
       await expect(dialog.getByRole('tab', { name: 'Venue rules' })).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({ path: info.outputPath('capacity.png'), animations: 'disabled' });

@@ -6669,22 +6669,28 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             const shortName = room.short_name || room.name;
             write('room', shortName && shortName !== room.code ? room.code + ' · ' + shortName : room.code);
             const anchor = selected?.anchor;
-            const originalDate = anchor ? weekData[anchor.week]?.days?.[anchor.day]?.date : null;
+            const originalDay = anchor ? weekData[anchor.week]?.days?.[anchor.day] : null;
+            const originalDate = originalDay ? [originalDay.abbr, originalDay.date].filter(Boolean).join(' ') : null;
             const classLabel = selected
-                ? [selected.moduleCode, selected.name, result.typeName, originalDate || 'Week ' + (anchor.week + 1)].filter(Boolean).join(' · ')
+                ? ['Original class', [selected.moduleCode, selected.name].filter(Boolean).join(' '), result.typeName,
+                    originalDate || 'Week ' + (anchor.week + 1)].filter(Boolean).join(' · ')
                 : 'Choose an original slot to see how these rules apply to your class.';
             write('class', classLabel);
 
+            /* Name the class's own type in every verdict: "default" is the room's
+               standard type, not a hedge, so the room list below is its reason. */
+            const typeName = result.typeKnown ? result.typeName : null;
             const typeMessages = {
-                default: 'Permitted by default for this room.',
-                exception: 'Permitted by a module exception for this session type.',
-                denied: 'This room does not permit this session type for the selected module.',
-                unavailable: 'Could not check the session type for this class.',
+                default: 'Your ' + typeName + ' is allowed — it is a standard type for this room.',
+                exception: 'Your ' + typeName + ' is allowed here only through a course exception.',
+                denied: 'Your ' + typeName + ' is not allowed in this room.',
+                unavailable: typeName ? 'Could not check whether this room allows ' + typeName + ' for this class.'
+                    : 'Could not check the session type for this class.',
             };
             write('type', selected ? typeMessages[result.permission] : null);
-            write('defaults', !result.defaultsAvailable ? 'Could not check the default session types for this room.'
-                : result.defaultTypes.length ? 'Default session types: ' + result.defaultTypes.join(', ') + '.'
-                    : 'No default session types are listed for this room.');
+            write('defaults', !result.defaultsAvailable ? 'Could not check the standard types for this room.'
+                : result.defaultTypes.length ? 'Standard types for this room: ' + result.defaultTypes.join(', ') + '.'
+                    : 'No standard types are listed for this room.');
 
             const programme = result.programme;
             panel.querySelector('[data-rules-programme]').hidden = !programme;
@@ -6702,12 +6708,23 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 write('programme-result', selected ? programmeMessages[programme.status] : null);
             }
 
-            const seats = result.seatCount === null ? 'Seat capacity unavailable' : result.seatCount + ' seats';
-            const students = result.studentCount === null ? 'Class size unavailable'
-                : result.studentCount + (result.studentCount === 1 ? ' student' : ' students');
-            const capacity = result.fits === null ? seats + '. ' + students + '. Could not compare.'
-                : seats + ' for ' + students + '. ' + (result.fits ? 'Enough seats for this class.' : 'Not enough seats for this class.');
-            write('capacity', selected ? capacity : seats + '.');
+            /* State the arithmetic instead of a verdict: neither number is left
+               unlabelled and no sentence promises seats will still be free later. */
+            const roomSeats = result.seatCount === null ? null : 'This room seats ' + result.seatCount + '.';
+            const classSize = result.studentCount === null ? null
+                : 'Your class has ' + result.studentCount + (result.studentCount === 1 ? ' student' : ' students');
+            let capacity;
+            if (!roomSeats) {
+                capacity = 'Room capacity unavailable.' + (classSize ? ' ' + classSize + '.' : '');
+            } else if (!classSize) {
+                capacity = roomSeats + ' Class size unavailable, so the fit can’t be checked.';
+            } else {
+                const difference = result.studentCount - result.seatCount;
+                capacity = roomSeats + ' ' + classSize + (difference === 0 ? ' — exactly full.'
+                    : difference < 0 ? ', so ' + Math.abs(difference) + (difference === -1 ? ' seat stays free.' : ' seats stay free.')
+                        : ', ' + difference + ' over capacity.');
+            }
+            write('capacity', selected ? capacity : roomSeats || '');
         });
 
         const slotDayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
