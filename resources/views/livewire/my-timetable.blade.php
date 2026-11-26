@@ -416,10 +416,8 @@
                 var cohorts = printCohortLines(e);
                 return {
                     cornerLeft: e.venue,
-                    /* with no cohort data the course takes the corner, and the centre
-                       falls back to it too — never an empty block */
-                    cornerRight: cohorts.length ? e.code : '',
-                    centre: cohorts.length ? cohorts : [e.code],
+                    coursePosition: cohorts.length ? 'right' : 'centre',
+                    centre: cohorts,
                     note: printNoteText(buildReplacementNote(e)),
                 };
             }

@@ -291,7 +291,7 @@
                 return {
                     cornerLeft: e.venue,
                     cornerRight: printSurname(e.lecturer),
-                    centre: [e.code],
+                    coursePosition: 'centre',
                     note: printNoteText(buildReplacementNote(e)),
                 };
             }

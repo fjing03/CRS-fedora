@@ -19,7 +19,7 @@
      it at the bottom, where a reader checks a colour after reading the grid rather
      than above it between the header and the first row. It is the paper's OWN three
      chips — `Available` is screen-only and `Pending` never prints — and in the normal
-     view the whole block goes (a key for one status explains nothing).
+     view the status chips go. The ownership hint stays where ownership is shown.
 
      #printEmpty is the paper's own empty panel: when the print set is empty the shared
      builder hides the table and shows this instead, so a week whose only blocks are
@@ -49,10 +49,14 @@
         @foreach($printKeyItems as $item)
             <span class="print-key-item"><span class="print-swatch print-{{ $item['cls'] }}"></span>{{ $item['label'] }}</span>
         @endforeach
-        @if($printOwnership)
-            <span class="print-ownership">thick border = your classes&nbsp;&nbsp;·&nbsp;&nbsp;thin border = others'</span>
-        @endif
     </div>
+    @if($printOwnership)
+        <div class="print-ownership">
+            <span class="print-key-item"><span class="print-swatch print-ownership-own" aria-hidden="true"></span>Darker fill = your classes</span>
+            <span aria-hidden="true">·</span>
+            <span class="print-key-item"><span class="print-swatch print-ownership-other" aria-hidden="true"></span>Lighter fill = others’ classes</span>
+        </div>
+    @endif
 
     <div class="print-empty" id="printEmpty">
         <strong id="printEmptyTitle">No classes this week.</strong>

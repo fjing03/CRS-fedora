@@ -787,14 +787,13 @@
                 return {
                     cornerLeft: e.venue,
                     cornerRight: printSurname(e.lecturer),
-                    centre: [e.code],
+                    coursePosition: 'centre',
                     note: printNoteText(buildReplacementNote(e, { checkOwnership: printIsMine })),
                 };
             }
 
             function printBlockClass(div, e, isHoliday) {
-                /* a public holiday paints EVERY block conflict-red; ownership survives
-                   only in the border weight (design §5.2) */
+                /* A public holiday uses red for every block; fill strength still shows ownership. */
                 if (isHoliday || e.status === 'conflict' || e.status === 'cancelled') div.classList.add('print-conflict');
                 else if (e.status === 'replacement') div.classList.add('print-replacement');
                 else div.classList.add('print-normal');

@@ -17,10 +17,10 @@ import { test, expect, type Page } from '@playwright/test';
  */
 
 const PAGES = [
-  { name: 'My Timetable', path: '/my-timetable-ui', login: '/login/staff', id: '5770', ownership: false, leads: 'cohorts' },
-  { name: 'Cohort Timetable', path: '/cohort-timetable?week=9', login: '/login/staff', id: '5770', ownership: true, leads: 'course' },
-  { name: 'Venue Timetable', path: '/venue-timetable-ui?venue=B005&week=9', login: '/login/staff', id: '5770', ownership: true, leads: 'cohorts' },
-  { name: 'Student My Timetable', path: '/student-my-timetable-ui', login: '/login/student', id: '24RSD0009', ownership: false, leads: 'course' },
+  { name: 'My Timetable', path: '/my-timetable-ui', login: '/login/staff', id: '5770', ownership: false, course: '.print-corner-right' },
+  { name: 'Student Timetable', path: '/student-timetable?week=9', login: '/login/staff', id: '5770', ownership: true, course: '.print-main-line' },
+  { name: 'Venue Timetable', path: '/venue-timetable-ui?venue=B100&week=5', login: '/login/staff', id: '5770', ownership: true, course: '.print-corner-left' },
+  { name: 'Student My Timetable', path: '/student-my-timetable-ui', login: '/login/student', id: '24RSD0009', ownership: false, course: '.print-main-line' },
 ];
 
 /* ONE session for the whole staff file: the `setup` project mints it, and Fortify's
@@ -87,6 +87,15 @@ const paper = (page: Page) => page.evaluate(() => {
   };
 });
 
+async function expectPrintedCourses(page: Page, position: string) {
+  const blocks = page.locator('#printTableBody .print-block');
+  expect(await blocks.count(), 'exercise a populated sheet').toBeGreaterThan(0);
+  const labels = blocks.locator(`.print-course${position}`);
+  expect(await labels.count(), 'course label stays in its usual position').toBe(await blocks.count());
+  for (const label of await labels.allTextContents()) expect(label).toMatch(/^[A-Z0-9-]+\([LTP]\)$/);
+  expect(await labels.evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => node.textContent))).toEqual([]);
+}
+
 test.describe('the paper replaces the screen', () => {
   test('PR-01/PR-05: the button opens the dialog, the paper exists, and only the paper prints', async ({ page }) => {
     await page.goto('/my-timetable-ui', { waitUntil: 'networkidle' });
@@ -142,7 +151,7 @@ test.describe('the paper replaces the screen', () => {
       expect(info.weekDates, `${p.name}: and the dates beside it`).toMatch(/Nov 2026/);
       expect(info.context.length, `${p.name}: the header says what it is showing`).toBeGreaterThan(0);
       if (p.name === 'Venue Timetable') expect(info.context, 'venue context uses an em dash').toContain(' — ');
-      if (p.name === 'Cohort Timetable') {
+      if (p.name === 'Student Timetable') {
         /* a cohort code legitimately carries brackets — `DFT2(S1)G1`. What must NOT
            print is a person's ID, which the app writes as `(5770)`. */
         expect(info.context, 'a cohort code, never a person ID').not.toMatch(/\(\d{4,}\)/);
@@ -166,6 +175,10 @@ test.describe('the paper replaces the screen', () => {
     expect(info.context).toContain('24RSD0009');
     expect(info.context.match(/24RSD0009/g)?.length, 'the ID is not printed twice').toBe(1);
     expect(info.sub).toMatch(/^Cohort: /);
+    await printViaDialog(page, 5);
+    await expectPrintedCourses(page, '.print-main-line');
+    await expect(page.locator('.print-ownership, .print-block.print-mine')).toHaveCount(0);
+    expect(await page.locator('.print-block').evaluateAll(blocks => [...new Set(blocks.map(b => getComputedStyle(b).borderTopWidth))])).toEqual(['1px']);
     await ctx.close();
   });
 
@@ -177,15 +190,24 @@ test.describe('the paper replaces the screen', () => {
       expect(info.key, `${p.name}: exactly three chips on paper`).toEqual(['Normal', 'Replacement', 'Conflict / Public Holiday']);
       expect(info.key, 'no Pending and no Available on paper').not.toContain('Pending');
       expect(info.ownershipLine, `${p.name}: the ownership line only where the screen key has one`).toBe(p.ownership);
-      if (!info.first) continue;
-      expect(info.first.corners.length, `${p.name}: two corners`).toBeGreaterThanOrEqual(1);
-      expect(info.first.centre.length, `${p.name}: a centre`).toBeGreaterThanOrEqual(1);
-      expect(info.first.time).toMatch(/^\d{1,2}:\d{2} (AM|PM) ~ \d{1,2}:\d{2} (AM|PM)$/);
-      expect(info.statusWords, `${p.name}: PR-12 — no status word on paper`).toBe(0);
-      /* the centre leads with cohorts on My and Venue, with the course on Student and
-         Cohort (contract BLOCK LAYOUT); a cohort code carries a bracket, a course does not */
-      const centreHasBracket = info.first.centre.some(l => l.includes('('));
-      expect(centreHasBracket, `${p.name}: the centre leads with ${p.leads}`).toBe(p.leads === 'cohorts');
+      await printViaDialog(page, 5);
+      const populated = await paper(page);
+      expect(populated.first?.corners.length, `${p.name}: corner metadata`).toBeGreaterThanOrEqual(1);
+      expect(populated.first?.centre.length, `${p.name}: a centre`).toBeGreaterThanOrEqual(1);
+      expect(populated.first?.time).toMatch(/^\d{1,2}:\d{2} (AM|PM) ~ \d{1,2}:\d{2} (AM|PM)$/);
+      expect(populated.statusWords, `${p.name}: PR-12 — no status word on paper`).toBe(0);
+      await expectPrintedCourses(page, p.course);
+      expect(await page.locator('.print-block').evaluateAll(blocks => [...new Set(blocks.map(b => getComputedStyle(b).borderTopWidth))])).toEqual(['1px']);
+      const ownership = page.locator('.print-ownership');
+      if (p.ownership) {
+        await expect(ownership).toContainText('Darker fill = your classes');
+        await expect(ownership).toContainText('Lighter fill = others’ classes');
+        await printViaDialog(page, 'all');
+        expect(await page.locator('#printKey').evaluate(e => getComputedStyle(e).display)).toBe('none');
+        expect(await ownership.evaluate(e => getComputedStyle(e).display)).toBe('flex');
+      } else {
+        await expect(page.locator('.print-ownership, .print-block.print-mine')).toHaveCount(0);
+      }
     }
   });
 
@@ -256,8 +278,8 @@ test.describe('the paper shows only what runs', () => {
       const days = Array.from({ length: 7 }, (_, d) => ({ abbr: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d], date: '', sunday: d === 6, today: false, holiday: false }));
       P.init({
         build: () => ({ events, days, weekCount: 'Week 1 ~ 14', weekDates: '(Whole Semester)', emptyTitle: '', emptyText: '' }),
-        printShape: (e: { venue: string; code: string }) => ({ cornerLeft: e.venue, cornerRight: '', centre: [e.code] }),
-        printClassFn: (div: HTMLElement, e: { status: string }) => div.classList.add('print-normal', e.status === 'normal' ? 'print-mine' : 'print-others'),
+        printShape: (e: { venue: string }) => ({ cornerLeft: e.venue, coursePosition: 'centre' }),
+        printClassFn: (div: HTMLElement, e: { sessionId: number }) => div.classList.add('print-normal', e.sessionId % 2 ? 'print-mine' : 'print-others'),
       });
       const sheet = document.getElementById('printSheet');
       const block = document.querySelector('#printTableBody .print-block');
@@ -269,6 +291,8 @@ test.describe('the paper shows only what runs', () => {
         padding: block ? getComputedStyle(block).paddingTop : null,
         mineBorder: mine ? getComputedStyle(mine).borderTopWidth : null,
         otherBorder: other ? getComputedStyle(other).borderTopWidth : null,
+        mineFill: mine ? getComputedStyle(mine).backgroundColor : null,
+        otherFill: other ? getComputedStyle(other).backgroundColor : null,
         screenBlocks: document.querySelectorAll('#timetable .event-block').length,
       };
     });
@@ -276,11 +300,95 @@ test.describe('the paper shows only what runs', () => {
     expect(dense.count, 'the synthetic print set really is over the threshold').toBe(33);
     expect(dense.flag, 'PR-17: dense comes on above 32 printed blocks').toBe('1');
     expect(dense.padding, 'dense tightens the block spacing').not.toBe(normal.padding);
-    if (dense.mineBorder && dense.otherBorder) {
-      expect(dense.mineBorder, 'the ownership weights stay unequal in dense mode').not.toBe(dense.otherBorder);
-    }
+    expect([dense.mineBorder, dense.otherBorder]).toEqual(['1px', '1px']);
+    expect(dense.mineFill).not.toBe(dense.otherFill);
     expect(await read().then(r => r.screenHtml), 'PR-17: no screen rule moved').toBe(normal.screenHtml);
   });
+});
+
+test('print status keeps its hue while darker fill identifies your classes', async ({ page }) => {
+  await page.goto('/my-timetable-ui', { waitUntil: 'networkidle' });
+  const palette = await page.evaluate(() => {
+    const w = window as unknown as { PrintSheet: { init: (cfg: unknown) => void } };
+    const statuses = ['normal', 'replacement', 'conflict'];
+    const days = statuses.map((_, index) => ({ abbr: ['Mon', 'Tue', 'Wed'][index], holiday: index === 2 }));
+    const events = statuses.flatMap((status, di) => [true, false].map((mine, index) => ({
+      di, start: 2 + index * 2, end: 3 + index * 2, code: 'AMCS6767', status, mine,
+    })));
+    w.PrintSheet.init({
+      build: () => ({ days, events }),
+      printShape: () => ({ cornerRight: 'Lecturer', coursePosition: 'centre', note: 'Note' }),
+      printClassFn: (div: HTMLElement, e: { status: string; mine: boolean }) => div.classList.add(`print-${e.status}`, e.mine ? 'print-mine' : 'print-others'),
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d')!;
+    const luminance = (rgb: number[]) => rgb.map(channel => channel / 255)
+      .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0);
+    return statuses.map((status, i) => {
+      const [mine, other] = ['mine', 'others'].map(ownership => {
+        const block = document.querySelector(`#printTableBody .print-${status}.print-${ownership}`)!;
+        const style = getComputedStyle(block);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, 1, 1);
+        ctx.fillStyle = style.backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        const background = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        const metadataContrast = ['.print-corner', '.print-time', '.print-note'].map(selector => {
+          const text = getComputedStyle(block.querySelector(selector)!);
+          const opacity = Number(text.opacity);
+          const foreground = text.color.match(/\d+/g)!.map(Number)
+            .map((channel, j) => channel * opacity + background[j] * (1 - opacity));
+          return (luminance(background) + 0.05) / (luminance(foreground) + 0.05);
+        });
+        return { background, border: style.borderTopWidth, metadataContrast };
+      });
+      const channel = [1, 2, 0][i]; // Green, blue, red.
+      return {
+        matchesHue: [mine, other].every(({ background }) => background[channel] === Math.max(...background)),
+        darker: luminance(mine.background) < luminance(other.background),
+        borders: [mine.border, other.border],
+        minContrast: Math.min(...mine.metadataContrast, ...other.metadataContrast),
+      };
+    });
+  });
+  expect(palette).toHaveLength(3);
+  for (const row of palette) {
+    expect(row.matchesHue).toBe(true);
+    expect(row.darker).toBe(true);
+    expect(row.borders).toEqual(['1px', '1px']);
+    expect(row.minContrast).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('session types stay with their codes in half-hour print blocks', async ({ page }) => {
+  await page.goto('/my-timetable-ui', { waitUntil: 'networkidle' });
+  const blocks = await page.evaluate(() => {
+    const w = window as unknown as { PrintSheet: { init: (cfg: unknown) => void } };
+    const events = ['L', 'T', 'P', ''].map((type, i) => ({
+      sessionId: i + 1, di: 0, start: i + 2, end: i + 2, code: 'AMCS6767', type, status: 'normal',
+    }));
+    const days = [{ abbr: 'Mon', date: '', sunday: false, today: false, holiday: false }];
+    w.PrintSheet.init({
+      build: () => ({ events, days }),
+      printShape: (e: { type: string }) => e.type === 'T'
+        ? { coursePosition: 'left', cornerRight: 'Surayaini', centre: ['DSF2(S1)G1'] }
+        : e.type === 'P'
+          ? { coursePosition: 'right', cornerLeft: 'B100', centre: ['DSF2(S1)G1'] }
+          : { coursePosition: 'centre' },
+    });
+    return [...document.querySelectorAll('#printTableBody .print-block')].map(block => {
+      const course = block.querySelector('.print-course');
+      return {
+        text: course?.textContent,
+        fits: !!course && course.clientWidth > 0 && course.scrollWidth <= course.clientWidth,
+        narrow: block.classList.contains('print-span-1'),
+      };
+    });
+  });
+  expect(blocks).toEqual(['AMCS6767(L)', 'AMCS6767(T)', 'AMCS6767(P)', 'AMCS6767']
+    .map(text => ({ text, fits: true, narrow: true })));
 });
 
 test.describe('the normal view', () => {
@@ -311,6 +419,7 @@ test.describe('the normal view', () => {
       screenBlocks: document.querySelectorAll('#timetable .event-block').length,
     }));
 
+    await expectPrintedCourses(page, '.print-corner-right');
     expect(view.normalClass, 'the sheet carries `normal-view`, not the toggle class').toBe(true);
     expect(view.keyDisplay, 'PR-16: a key for one status explains nothing').toBe('none');
     expect(view.weekCount).toBe('Week 1 ~ 14');

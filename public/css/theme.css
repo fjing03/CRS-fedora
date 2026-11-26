@@ -7728,6 +7728,9 @@ body.tt-sheet-open:has(.tt-responsive) {
     --p-replacement-border: #004D98;
     --p-conflict-fill: rgba(198, 40, 40, 0.25);
     --p-conflict-border: #C62828;
+    --p-own-normal-fill: color-mix(in srgb, var(--p-normal-border) 50%, var(--p-bg));
+    --p-own-replacement-fill: color-mix(in srgb, var(--p-replacement-border) 50%, var(--p-bg));
+    --p-own-conflict-fill: color-mix(in srgb, var(--p-conflict-border) 50%, var(--p-bg));
 }
 
 /* ── The two paper surfaces, off the viewport but LAID OUT.
@@ -7849,10 +7852,8 @@ body.tt-sheet-open:has(.tt-responsive) {
 /* ── The paper's key: three chips on one line, the ownership hint hard left on the
       next. `Available` is screen-only and `Pending` never prints, so the paper key
       is its OWN markup rather than the screen's `.legend-bar`. ── */
-/* AT THE BOTTOM (user, 2026-11-17): the prototype puts the key under the table, where
-   a reader looks after reading the sheet, not above it between header and grid. The
-   swatch and hint sizes are the prototype's `.legend` / `.swatch` values, so the
-   block reads as the same key it always was, just moved. */
+/* The status swatches keep the prototype's size. The separate ownership hint
+   shows the Normal green pair and remains when All Weeks hides the status key. */
 .print-key {
     display: flex;
     flex-wrap: wrap;
@@ -7884,14 +7885,22 @@ body.tt-sheet-open:has(.tt-responsive) {
 .print-swatch.print-conflict { background: var(--p-conflict-fill); border-color: var(--p-conflict-border); }
 
 .print-ownership {
-    flex-basis: 100%;
-    margin-left: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 0;
     font-size: 8px;
     color: var(--p-on-surface-variant);
     white-space: nowrap;
 }
 
-.print-ownership:empty { display: none; }
+.print-ownership .print-swatch {
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--p-normal-border);
+}
+.print-ownership-own { background: var(--p-own-normal-fill); }
+.print-ownership-other { background: var(--p-normal-fill); }
 
 /* ── The Normal Class switch — RE-HOMED into the Print dialog (amendment 1, A1/A12)
       and now the HOUSE toggle (amendment 2, 2026-11-16): the dialog renders
@@ -8164,13 +8173,12 @@ body.tt-sheet-open:has(.tt-responsive) {
     overflow: hidden;
     text-align: center;
     line-height: 1.16;
-    border: 2px solid transparent;
+    border: 1px solid transparent;
     border-radius: 3px;
     color: var(--p-on-surface);
 }
 
-/* colour = status; border weight = ownership. Both weights move together or the
-   key would be false (contract DENSE MODE). */
+/* Hue shows status; stronger fill marks the lecturer's own classes. */
 .print-block.print-normal {
     background: var(--p-normal-fill);
     border-color: var(--p-normal-border);
@@ -8183,15 +8191,15 @@ body.tt-sheet-open:has(.tt-responsive) {
     background: var(--p-conflict-fill);
     border-color: var(--p-conflict-border);
 }
-.print-block.print-others { border-width: 1px; }
 
-/* a public-holiday row paints EVERY block conflict-red and keeps its content: on a
-   PH nothing runs, so a green block under a red mark told two stories at once
-   (contract NO INVENTED STATUS WORD). Ownership survives in the border weight. */
+/* A public-holiday row uses the red status family for every block. */
 .print-block.print-on-holiday {
     background: var(--p-conflict-fill);
     border-color: var(--p-conflict-border);
 }
+.print-block.print-mine.print-normal { background: var(--p-own-normal-fill); }
+.print-block.print-mine.print-replacement { background: var(--p-own-replacement-fill); }
+.print-block.print-mine:is(.print-conflict, .print-on-holiday) { background: var(--p-own-conflict-fill); }
 
 /* the corners: quiet furniture, not content — a lighter weight and 80% opacity, so
    the eye lands on the centre. They clip with an ellipsis rather than wrapping, so a
@@ -8210,6 +8218,18 @@ body.tt-sheet-open:has(.tt-responsive) {
 }
 .print-corner-left { left: 4px; text-align: left; }
 .print-corner-right { right: 4px; text-align: right; }
+
+/* Let a corner course keep its suffix before the room or surname takes space. */
+.print-corner-row {
+    display: flex;
+    position: absolute;
+    inset: 2px 4px auto;
+    gap: 2px;
+}
+.print-corner-row .print-corner { position: static; min-width: 0; }
+.print-corner-row .print-corner-right { margin-left: auto; }
+.print-corner-row .print-course { flex: none; max-width: 100%; }
+.print-course { white-space: nowrap; }
 
 /* the measured band: height comes from the fit pass, 0 until it runs */
 .print-band {
@@ -8251,10 +8271,12 @@ body.tt-sheet-open:has(.tt-responsive) {
 .print-narrow .print-main { font-size: var(--print-main-size, 9px); }
 .print-narrow .print-time { font-size: 7.5px; }
 
+/* Keep the small room, lecturer and note text readable on stronger fills. */
+.print-block.print-mine :is(.print-corner, .print-note) { opacity: 0.9; }
+
 /* ── DENSE MODE — a very full week still fits one sheet. It tightens spacing and the
-      children's line-heights; it never touches a font size and never flattens the
-      ownership weights. Computed from the PRINT SET, so it cannot count a pending
-      block that never prints. ── */
+      children's line-heights without changing type sizes, borders or fills. Computed
+      from the PRINT SET, so it cannot count a pending block that never prints. ── */
 .ui-print-sheet[data-print-dense="1"] .print-block {
     min-height: 0;
     padding: 2px 3px;
@@ -8263,6 +8285,10 @@ body.tt-sheet-open:has(.tt-responsive) {
 .ui-print-sheet[data-print-dense="1"] .print-corner { line-height: 1.05; }
 .ui-print-sheet[data-print-dense="1"] .print-main { line-height: 1.04; }
 .ui-print-sheet[data-print-dense="1"] .print-time { line-height: 1.05; }
+
+/* Reclaim decorative inset in a 44px half-hour cell before shrinking the label. */
+.ui-print-sheet .print-block.print-span-1 { padding-inline: 1px; }
+.print-span-1 .print-corner-row { inset-inline: 1px; }
 
 /* ── NORMAL CLASS VIEW — a semester-wide sheet stops dating itself: the date line
       goes and the day prints alone, upper-cased at the contract's size. The KEY is

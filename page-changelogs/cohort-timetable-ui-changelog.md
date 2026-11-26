@@ -1,3 +1,11 @@
+## 2026-11-26 — Show class ownership with fill on paper
+
+On the Student Timetable printout, a darker fill marks your classes and a lighter fill marks other lecturers’ classes. All class blocks use the same 1px border. The ownership hint stays on the whole-semester sheet.
+
+## 2026-11-26 — Show session types on paper
+
+The Student Timetable printout shows the session type with the course code, for example `AMCS6767(T)`. The label stays centred, with the room and lecturer in the corners. Week and semester print options are unchanged.
+
 ## 2026-11-26 — Use Student Timetable as the page name
 
 The lecturer-facing page now shows **Student Timetable** in the desktop and mobile navigation, browser tab, page heading, guide subtitle, and print header. The new address is `/student-timetable`; navigation and returns from Replacement Arrangement use it. Existing `/cohort-timetable` bookmarks still open the same page with their query strings intact. The cohort picker, access rules, and separate student-facing **Student My Timetable** page are unchanged.

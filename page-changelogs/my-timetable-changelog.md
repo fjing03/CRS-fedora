@@ -1,3 +1,11 @@
+## 2026-11-26 — Thin borders on paper
+
+Printed class blocks now use a 1px border. Class fills, session labels, and the on-screen timetable are unchanged.
+
+## 2026-11-26 — Show session types on paper
+
+The printout shows the session type with the course code in the right corner, for example `AMCS6767(T)`. Cohorts still lead in the centre. Week and semester print options are unchanged.
+
 ## 2026-11-26 — thin event borders on screen
 
 All event blocks use a 0.5px border on desktop and mobile, including Replacement blocks. Status colours and print are unchanged. The owner approved skipping formal review for this CSS-only change.

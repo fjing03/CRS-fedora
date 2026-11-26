@@ -1258,7 +1258,9 @@ function buildTimetableGrid(cfg) {
        builder called twice, never a second renderer (design §1).
 
        Pages supply the per-page shape through `cfg.printShape(e, day, di)`:
-         { cornerLeft, cornerRight, centre: [lines], note }
+         { cornerLeft, cornerRight, centre: [lines], coursePosition, note }
+       A declared coursePosition adds the typed course label; an empty centre falls
+       back to that label on pages where the centre normally contains cohorts.
        and the paper's classes through `cfg.printClassFn(div, e, isHoliday)`, so a page
        owns its status/ownership rules and this function stays page-agnostic. */
     function printDayMeta(day) {
@@ -1287,16 +1289,30 @@ function buildTimetableGrid(cfg) {
         const startTime = to12h(hours[e.start]);
         const endTime = to12h(hours[e.end + 1] || add30min(hours[e.end]));
 
-        let inner = '';
-        if (shape.cornerLeft) inner += '<span class="print-corner print-corner-left">' + shape.cornerLeft + '</span>';
-        if (shape.cornerRight) inner += '<span class="print-corner print-corner-right">' + shape.cornerRight + '</span>';
+        const course = document.createElement('span');
+        if (shape.coursePosition && e.code) {
+            course.textContent = e.code + (e.type ? '(' + UiLabels.classType(e.type, 'code') + ')' : '');
+        }
+        const courseAt = course.textContent ? shape.coursePosition : '';
+        const courseMarkup = function (className) {
+            course.className = className + ' print-course';
+            return course.outerHTML;
+        };
+        const corner = function (side, text) {
+            const className = 'print-corner print-corner-' + side;
+            if (courseAt === side) return courseMarkup(className);
+            return text ? '<span class="' + className + '">' + text + '</span>' : '';
+        };
+        let inner = corner('left', shape.cornerLeft) + corner('right', shape.cornerRight);
+        if (courseAt === 'left' || courseAt === 'right') inner = '<span class="print-corner-row">' + inner + '</span>';
         /* a centre of two or more lines gets an empty band whose HEIGHT is measured
            from the tallest corner that actually rendered (contract: a measured band,
            never a guessed padding) */
         if (centre.length >= 2) inner += '<span class="print-band" aria-hidden="true"></span>';
-        inner += '<span class="print-main">' + centre.map(function (line) {
-            return '<span class="print-main-line">' + line + '</span>';
-        }).join('') + '</span>';
+        const main = courseAt && (courseAt === 'centre' || !centre.length)
+            ? courseMarkup('print-main-line')
+            : centre.map(function (line) { return '<span class="print-main-line">' + line + '</span>'; }).join('');
+        inner += '<span class="print-main">' + main + '</span>';
         inner += '<span class="print-time">' + startTime + ' ~ ' + endTime + '</span>';
         if (shape.note) inner += '<span class="print-note">' + shape.note + '</span>';
         div.innerHTML = inner;
@@ -9302,7 +9318,8 @@ const PrintSheet = {
      * render and page JS never sees print metrics, so the pass runs on every rebuild
      * and (debounced) on resize instead.
      *
-     * Two jobs, both per block:
+     * Three jobs, all per block:
+     *   · a typed course label stays on one line; fit it to the actual width if needed;
      *   · every centre of TWO OR MORE lines gets its band measured from the tallest
      *     corner that actually rendered + 3px of air;
      *   · a centre of THREE OR MORE lines is shrunk half a pixel at a time until it
@@ -9325,6 +9342,15 @@ const PrintSheet = {
             var block = blocks[i];
             var main = block.querySelector('.print-main');
             if (!main) continue;
+            for (var label of block.querySelectorAll('.print-course')) {
+                label.style.removeProperty('font-size');
+                if (label.clientWidth === 0 || label.scrollWidth <= label.clientWidth) continue;
+                var fontSize = parseFloat(getComputedStyle(label).fontSize);
+                while (label.scrollWidth > label.clientWidth && fontSize > 5.5) {
+                    fontSize = Math.max(5.5, fontSize - 0.5);
+                    label.style.fontSize = fontSize + 'px';
+                }
+            }
             var lines = main.querySelectorAll('.print-main-line').length;
             if (lines < 2) continue;
 

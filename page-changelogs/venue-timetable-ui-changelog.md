@@ -1,3 +1,11 @@
+## 2026-11-26 — Show class ownership with fill on paper
+
+On the Venue Timetable printout, a darker fill marks your classes and a lighter fill marks other lecturers’ classes. All class blocks use the same 1px border. The ownership hint stays on the whole-semester sheet.
+
+## 2026-11-26 — Show session types on paper
+
+The printout shows the session type with the course code in the left corner, for example `AMCS6767(T)`. The course label takes priority over the surname when the corner row is tight. Week and semester print options are unchanged.
+
 ## 2026-11-26 — holiday backgrounds stay out of occupied slots
 
 On desktop, holiday classes no longer sit on top of a second red tint. On phones and tablets, PH markers appear only in empty half-hours, not through class cards. Holiday class styling, Sunday markers and booking rules are unchanged.

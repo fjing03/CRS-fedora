@@ -2431,9 +2431,9 @@
             function printBlockShape(e) {
                 var cohorts = printCohortLines(e);
                 return {
-                    cornerLeft: e.code,
+                    coursePosition: 'left',
                     cornerRight: printSurname(e.lecturer),
-                    centre: cohorts.length ? cohorts : [e.code],
+                    centre: cohorts,
                     note: printNoteText(buildReplacementNote(e, {
                         checkOwnership: function (ev) { return ev.mine === true; },
                     })),
