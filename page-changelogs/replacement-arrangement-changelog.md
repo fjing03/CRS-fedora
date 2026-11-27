@@ -1,3 +1,9 @@
+## 2026-11-27 — your pending slots and conflicts stand out
+
+Your pending slots use a stronger amber, and conflicts involving your own classes use a stronger red, on the grid and in the phone day view. The grid still says **Your Pending**, **Your Conflict**, or **Your & Cohorts Conflict** on hover. The phone view shows those words on the row.
+
+Other slots keep their existing fills. The four legend entries and border styles stay as they were; the Pending and Conflict descriptions now explain the stronger fills. What you can book is unchanged.
+
 ## 2026-11-27 — a week with no free cell now says so
 
 The grid answered "nothing is available this week" with silence. Every cell read as taken and the

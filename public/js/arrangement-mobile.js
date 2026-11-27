@@ -230,12 +230,12 @@
         {
             className: 'cell-pending',
             label: 'Pending',
-            text: 'A replacement request is waiting for approval. Tap a Pending time to see whether it is yours and why.',
+            text: 'A replacement request is waiting for approval. Your requests use a stronger amber. Tap a Pending time for details.',
         },
         {
             className: 'cell-occupied',
             label: 'Conflict',
-            text: 'The time is already taken. Tap a Conflict time to see whose class it is and why.',
+            text: 'The time is already taken. Conflicts with your classes use a stronger red. Tap a Conflict time for details.',
         },
     ];
 

@@ -3906,36 +3906,17 @@ html.dark .semester-bar select:not(.week-select) {
     background: var(--color-error-container);
     --hover-label: 'Occupied';
 }
-/* ── arrangement-slot-ownership-legend (user law, 2026-11-06) ─────────
-   COLOUR = state, BORDER = ownership — the cohort/venue two-axis language,
-   with 0px standing in for their 0.5px hairline:
-
-     amber  = a pending reservation   red = a conflict
-     3px    = YOURS                   no border = someone else's
-
-   So a pending slot is amber either way, and the ring says whose; a
-   conflict is red either way, and the ring says whose. `--mine` is ADDED to
-   the base class (never replaces it), because the summary counters count
-   `.cell-occupied` and must keep counting every red cell once. */
+/* Base slot-family fills also paint the legend swatches. Arrangement adds
+   stronger fills only to actual owned cells and timeline rows (see below).
+   `--mine` never replaces the base class used by the grid counters. */
 .cell-pending {
-    /* 2026-11-11 (user): NO ring any more — your pending slot looks like any
-       other pending slot (same amber). Ownership now lives in the hover words
-       ("Your Pending" vs "Other Pending"), not in a border. */
     background: var(--color-tertiary-container);
     --hover-label: 'Pending';
 }
 .cell-reserved {
-    /* another staff member's pending request: same amber, no ring. (Grey is
-       left to .cell-too-soon alone, which is the collision this removes.) */
+    /* Another staff member's pending request stays amber, not too-soon grey. */
     background: var(--color-tertiary-container);
     --hover-label: 'Reserved';
-}
-/* 2026-11-11 (user): the class STAYS (the hover label, the counters and the
-   classification still use it) but its 3px ring is gone — your own conflict now
-   draws exactly like a venue/cohort conflict, so COLOUR says "cannot book" and
-   the hover words are the only ownership cue. */
-.cell-occupied--mine {
-    /* borderless on purpose — see above */
 }
 /* ── arrangement-cell-state-labels (user brief 2026-11-07, answers 3A/4A/6A) ──
    ⛔ PERMANENT (user ruling 2026-11-10, code cleanup): the hover tooltip on
@@ -7634,20 +7615,48 @@ body.tt-sheet-open:has(.tt-responsive) {
     }
 }
 
-/* Mixed timetables: hue is status; a stronger fill marks the viewer's classes.
+/* Screen ownership fills shared by mixed timetables and Arrangement.
    Print and personal timetables retain their own encoding. */
 @media screen {
+    :is(.ra-arrangement, .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"])) {
+        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 85%, var(--color-surface));
+        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 90%, var(--color-surface));
+    }
+    .light :is(.ra-arrangement, .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"])) {
+        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 95%, var(--color-surface));
+        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 60%, var(--color-surface));
+    }
+    .ra-arrangement .cell-content.cell-pending,
+    .ra-arrangement #arrangementMobile .arrangement-mobile-row.cell-pending {
+        background: var(--tt-own-pending-fill);
+        color: var(--color-on-tertiary);
+    }
+    .ra-arrangement .cell-content.cell-occupied--mine,
+    .ra-arrangement #arrangementMobile .arrangement-mobile-row.cell-occupied--mine {
+        background: var(--tt-own-conflict-fill);
+        color: var(--color-on-surface);
+    }
+    .ra-arrangement .cell-content:is(.cell-pending, .cell-occupied--mine) > .cell-state-label {
+        background: inherit;
+        color: inherit;
+    }
+    .ra-arrangement :is(.cell-content, .arrangement-mobile-row):is(.cell-pending, .cell-occupied--mine):hover {
+        filter: none;
+    }
+    @media (hover: none) {
+        .ra-arrangement .cell-content:is(.cell-pending, .cell-occupied--mine):hover > .cell-state-label {
+            display: none;
+        }
+    }
+
+    /* Mixed timetable classes use the same ownership treatment for the other families. */
     .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"]) {
         --tt-own-normal-fill: color-mix(in srgb, var(--color-success) 80%, var(--color-surface));
-        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 85%, var(--color-surface));
         --tt-own-replacement-fill: color-mix(in srgb, var(--color-primary) 80%, var(--color-on-primary-container));
-        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 90%, var(--color-surface));
     }
     .light .tt-responsive:is([data-tt-page="cohort"], [data-tt-page="venue"]) {
         --tt-own-normal-fill: color-mix(in srgb, var(--color-success) 70%, var(--color-surface));
-        --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 95%, var(--color-surface));
         --tt-own-replacement-fill: color-mix(in srgb, var(--color-primary) 55%, var(--color-surface));
-        --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 60%, var(--color-surface));
     }
 
     .tt-responsive[data-tt-mode]:is([data-tt-page="cohort"], [data-tt-page="venue"]) .event-block:is(

@@ -2486,7 +2486,7 @@
      template runs UNCHANGED below except for the documented one-line
      patches marked 'BRIDGE PATCH'. PAGE_DATA carries the mock's exact
      data shapes, derived from the real DB. --}}
-<div class="lw-page">
+<div class="lw-page ra-arrangement">
     @include('partials.page-data-script', ['payload' => $payload])
     <div class="top-bar">
         <button class="back-btn" onclick="goBack()" aria-label="Back">
@@ -2773,24 +2773,15 @@
         </script>
         @endonce
 
-        {{-- SDD arrangement-slot-ownership-legend (user law, 2026-11-06; rewritten
-             2026-11-11 on the user's ruling): COLOUR alone now says "cannot book"
-             — the thick 3px ownership ring is GONE from both the conflict and the
-             pending family, so the legend draws exactly what the grid draws and
-             the ownership hint line ("thick = yours") was DELETED, because it
-             described a border the page no longer paints. Ownership is words on
-             hover only ("Your Conflict" / "Your Pending" vs the others' arms).
-             Capitals do the emphasis: a data-tip is plain text (the engine sets
-             textContent + pre-line), so line breaks are \n, never <br>. --}}
+        {{-- Four status swatches, no ownership rings. The tips explain the
+             stronger fills on owned grid cells. A data-tip is plain text,
+             so line breaks are \n, never <br>. --}}
         @include('partials.ui-legend-bar', [
             'items' => [
                 ['class' => 'cell-available', 'label' => 'Available', 'tip' => 'FREE SLOT — CLICK to select as the replacement (slots inside the 3-working-day window are read-only)'],
                 ['class' => 'event-selection', 'label' => 'Your Current Selection', 'tip' => 'The slot(s) you have SELECTED for the replacement'],
-                ['class' => 'cell-pending', 'label' => 'Pending', 'tip' => "A replacement request for this slot is WAITING for approval\nOPEN the slot's tooltip to see whether it is YOURS (you can follow it up) or another staff member's (you CANNOT BOOK it)"],
-                /* 2026-11-11 (user): one Conflict row, drawn plain — your own
-                   conflict looks the same as a venue/cohort conflict now; the
-                   hover words name which one it is. */
-                ['class' => 'cell-occupied', 'label' => 'Conflict', 'tip' => "CANNOT BOOK — the slot is taken by a scheduled class\nOPEN the slot's tooltip to see WHY: your own class, a VENUE CONFLICT (another class in this room), or a COHORT CONFLICT (the related cohorts have another class at that time)"],
+                ['class' => 'cell-pending', 'label' => 'Pending', 'tip' => "A replacement request for this slot is WAITING for approval. Your requests use a stronger amber.\nOPEN the slot's tooltip for details. You CANNOT BOOK a pending slot."],
+                ['class' => 'cell-occupied', 'label' => 'Conflict', 'tip' => "CANNOT BOOK — the slot is taken by a scheduled class. Conflicts with your classes use a stronger red.\nOPEN the slot's tooltip to see WHY: your own class, a VENUE CONFLICT (another class in this room), or a COHORT CONFLICT (the related cohorts have another class at that time)"],
             ]
         ])
 
