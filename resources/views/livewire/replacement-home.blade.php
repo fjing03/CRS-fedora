@@ -249,10 +249,12 @@
                             <label class="filter-label" for="statusFilter">Status</label>
                             <select class="filter-select" id="statusFilter" data-tip="Request Status">
                                 <option value="all">All Request Status</option>
-                                <option value="none">Need to Arrange</option>
+                                {{-- In the page's LADDER order (user ruling 2026-11-26), so the
+                                     filter list and the rows tell the same story. --}}
                                 <option value="pending">Pending</option>
-                                <option value="approved">Approved</option>
                                 <option value="rejected">Rejected</option>
+                                <option value="none">Need to Arrange</option>
+                                <option value="approved">Approved</option>
                                 {{-- No Cancelled option (2026-11-06): a request its owner cancelled is
                                      DISPLAYED as Need to Arrange, so no row on this page carries that
                                      state any more — the option could only ever match nothing. --}}
@@ -472,10 +474,24 @@
             return !!c.requestStatus && c.requestStatus !== 'rejected' && c.requestStatus !== 'cancelled';
         }
 
-        /* the status sort key — explicit, so the order is not the alphabet */
-        var STATUS_RANK = { rejected: 1, cancelled: 2, pending: 3, approved: 4, completed: 5 };
-        function statusRank(c) {
-            return c.requestStatus ? (STATUS_RANK[c.requestStatus] || 6) : 0;
+        /* ── The page's LADDER (user ruling 2026-11-26) ──
+           Pending, Rejected, Need to Arrange, Approved, Completed: what needs a
+           decision leads, then what needs re-arranging, then what still has no
+           request, then what is settled. It is the page's OPENING order, so the
+           Status header starts here, and it stays the secondary rule after a header
+           click only in the sense that Status brings it back. Mirrored verbatim in
+           ReplacementHome::usort — change one, change the other. */
+        var LADDER_RANK = { pending: 0, rejected: 1, approved: 3, completed: 4 };
+        function ladderRank(c) {
+            return c.requestStatus ? (LADDER_RANK[c.requestStatus] === undefined ? 2 : LADDER_RANK[c.requestStatus]) : 2;
+        }
+        /* the date each group is ABOUT: a pending/approved request is judged by the
+           slot it asks for, a rejected or unarranged class by the slot it cannot
+           run in. An absent date sorts last so it cannot jump the queue. */
+        function ladderDate(c) {
+            var rank = ladderRank(c);
+            var value = (rank === 0 || rank === 3) ? c.replacementDate : c.date;
+            return value || '9999-12-31';
         }
 
         /* ─── The conflict badge: two classes only (M10/§6) ─── */
@@ -651,7 +667,10 @@
         /* ─── State ─── */
         var state = { rpp: 10 };
         const pageState = { currentPage: 1 };
-        let sortState = { field: 'date', dir: 'asc' };
+        /* The opening order IS the ladder, so the arrow starts on Status and the
+           table's first row equals the payload's first row (the server emits in the
+           same order). Any other header is a flat sort; clicking Status returns. */
+        let sortState = { field: 'status', dir: 'asc' };
         let currentFiltered = [];
         let currentRequestId = null;
         let currentOccurrenceId = null;
@@ -801,11 +820,19 @@
             });
 
             filtered.sort(function (a, b) {
-                /* §3.4: the group key is the FIRST branch inside the comparator,
-                   so the chosen column only sorts WITHIN a group. */
-                var na = isHandled(a) ? 1 : 0, nb = isHandled(b) ? 1 : 0;
-                if (na !== nb) return na - nb;
+                /* Status is the LADDER, not an alphabet: groups in the page's own
+                   priority order, then the date that group is about, then id. Its
+                   direction mirrors the arrow, so a second click hands back the
+                   reversed ladder rather than a different shape. */
+                if (sortState.field === 'status') {
+                    var r = ladderRank(a) - ladderRank(b);
+                    if (r !== 0) return sortState.dir === 'asc' ? r : -r;
+                    var byLadderDate = compareBy(sortState, ladderDate(a), ladderDate(b));
+                    return byLadderDate !== 0 ? byLadderDate : a.id - b.id;
+                }
 
+                /* Any other header is a FLAT sort across every status (user ruling
+                   2026-11-26): the ladder is the opening order, not a cage. */
                 var va, vb;
                 if (sortState.field === 'code') {
                     va = a.code; vb = b.code;
@@ -813,10 +840,6 @@
                     va = a.conflictReason; vb = b.conflictReason;
                 } else if (sortState.field === 'replacementDate') {
                     va = a.replacementDate || '9999'; vb = b.replacementDate || '9999';
-                } else if (sortState.field === 'status') {
-                    var r = statusRank(a) - statusRank(b);
-                    if (r !== 0) return sortState.dir === 'asc' ? r : -r;
-                    return a.id - b.id;
                 } else {
                     va = a.date; vb = b.date;
                 }

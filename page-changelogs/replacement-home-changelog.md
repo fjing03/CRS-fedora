@@ -1,3 +1,9 @@
+## 2026-11-26 — the list opens in the order you actually work in
+
+My Replacements now opens with **Pending** requests first, then **Rejected**, then **Need to Arrange**, then **Approved**, then **Completed** (still hidden by default). Inside Pending and Approved the soonest **requested** slot leads; inside Rejected and Need to Arrange the soonest **original** slot leads. The arrow starts on **Request Status**, and the Status filter lists the same order.
+
+Clicking any other column still sorts the whole list by that column at once — the ladder is the opening order, not a fixed grouping. Clicking **Request Status** brings the ladder back.
+
 ## 2026-11-19 — clearer countdown text in dark mode
 
 Overdue and longer Working Days Left countdowns are easier to read in the table, cards and details. The wording and working-day calculation are unchanged.

@@ -21,18 +21,24 @@ test('qv Arrange button navigates to the arrangement handoff', async ({ page }) 
   await page.waitForTimeout(600);
 
   // open a row's Quick View (the results table's own click affordance —
-  // id = the ui-grid-table partial's shared body id)
-  await page.locator('#tableBody tr:not(.skeleton-row)').first().click();
+  // id = the ui-grid-table partial's shared body id).
+  /* 2026-11-26: the opening order is the LADDER, so row 1 can be a PENDING one —
+     and the quick view HIDES Arrange for a handled row
+     (`arrangeBtn.style.display = isHandled(c) ? 'none' : 'inline-flex'`). Pick the
+     first NEEDS-ACTION row by identity rather than assuming row 1, so this receipt
+     keeps testing the no-op regression instead of the sort. */
+  const target = await page.evaluate(() => {
+    const rows = (window.PAGE_DATA.conflictedClasses || window.MockData.conflictedClasses) as Array<Record<string, unknown>>;
+    const visible = rows.filter((r) => r.requestStatus !== 'completed');
+    const index = visible.findIndex((r) => !r.requestStatus || r.requestStatus === 'rejected');
+    const row = visible[index];
+    return row ? { index, session: String(row.sessionId), week: String(row.week) } : null;
+  });
+  expect(target, 'the fixture user owns a needs-action row to arrange').not.toBeNull();
+
+  await page.locator('#tableBody tr:not(.skeleton-row)').nth(target!.index).click();
   await page.waitForTimeout(400);
   await expect(page.locator('#quickViewModal')).toHaveClass(/show/);
-
-  // the row's identity (the handoff URL pins it: ?session=<id>&week=<n>)
-  const expected = await page.evaluate(() => {
-    const rows = (window.PAGE_DATA && window.PAGE_DATA.conflictedClasses) || window.MockData.conflictedClasses;
-    const mine = rows.find((r: any) => r.lecturer === window.MockData.currentUser.name);
-    return mine ? { session: String(mine.sessionId), week: String(mine.week) } : null;
-  });
-  expect(expected).not.toBeNull();
 
   // click Arrange — the throw is gone, the navigation must happen
   await page.locator('#qvArrangeBtn').click();
@@ -40,7 +46,7 @@ test('qv Arrange button navigates to the arrangement handoff', async ({ page }) 
 
   const url = new URL(page.url());
   expect(url.pathname).toBe('/replacement-arrangement');
-  expect(url.searchParams.get('session')).toBe(expected!.session);
-  expect(url.searchParams.get('week')).toBe(expected!.week);
+  expect(url.searchParams.get('session')).toBe(target!.session);
+  expect(url.searchParams.get('week')).toBe(target!.week);
   expect(url.searchParams.get('from')).toBe('replacement-home');
 });

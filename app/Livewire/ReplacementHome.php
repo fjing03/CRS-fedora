@@ -131,19 +131,35 @@ class ReplacementHome extends Component
             }
         }
 
-        /* §3.4 [D] — emit in DISPLAY order (needs-action group first, then date
-           asc, then id) so the default render is a fixed point of an already
-           sorted array, and `replacement-home-qv.spec.ts`'s first-payload-row
-           correlation keeps holding. */
-        usort($rows, function (array $a, array $b): int {
-            $handledA = $this->isHandledStatus($a['requestStatus']);
-            $handledB = $this->isHandledStatus($b['requestStatus']);
+        /* §3.4 [D] — emit in DISPLAY order so the default render is a fixed point of
+           an already sorted array, and `replacement-home-qv.spec.ts`'s
+           first-payload-row correlation keeps holding. The order is the page's
+           LADDER — Pending, Rejected, Need to Arrange, Approved, Completed — then
+           the date that group is about (the requested slot for Pending/Approved,
+           the original slot for Rejected/Need to Arrange), then id. `cancelled`
+           never reaches here (the row is collapsed to "no request" above), and any
+           other value is treated as Need to Arrange. The client comparator mirrors
+           this ladder exactly; change one and change the other. */
+        $ladderRank = static fn (?string $status): int => match ($status) {
+            'pending' => 0,
+            'rejected' => 1,
+            'approved' => 3,
+            'completed' => 4,
+            default => 2,
+        };
+        $ladderDate = static fn (array $row): string => in_array($ladderRank($row['requestStatus']), [0, 3], true)
+            ? (string) ($row['replacementDate'] ?? '')
+            : (string) $row['date'];
 
-            if ($handledA !== $handledB) {
-                return $handledA <=> $handledB;
+        usort($rows, function (array $a, array $b) use ($ladderRank, $ladderDate): int {
+            $byRank = $ladderRank($a['requestStatus']) <=> $ladderRank($b['requestStatus']);
+            if ($byRank !== 0) {
+                return $byRank;
             }
 
-            $byDate = strcmp((string) $a['date'], (string) $b['date']);
+            /* an absent date sorts last inside its group, so a pending row with no
+               readable proposal cannot jump the queue */
+            $byDate = strcmp($ladderDate($a) ?: '9999-12-31', $ladderDate($b) ?: '9999-12-31');
 
             return $byDate !== 0 ? $byDate : $a['id'] <=> $b['id'];
         });
@@ -382,12 +398,6 @@ class ReplacementHome extends Component
             : Venue::query()->whereIn('id', $venueIds)->get()->keyBy('id');
 
         return $this->buildRow($session, $week, $exception, $holiday, $request, $spans, $venues, $startDate);
-    }
-
-    /** design §3.4 — the grouping law: handled rows follow the needs-action ones. */
-    private function isHandledStatus(?string $status): bool
-    {
-        return $status !== null && $status !== 'rejected' && $status !== 'cancelled';
     }
 
     /**

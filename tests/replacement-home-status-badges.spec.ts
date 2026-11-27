@@ -69,9 +69,11 @@ async function rows(page: Page): Promise<Row[]> {
   });
 }
 
-/* "handled" = the row has a live request (the sort-grouping law). NOT the same
-   thing as "the countdown is hidden" — since 2026-11-07 only approved/completed
-   hide it (a pending row shows the countdown; see receipt 3). */
+/* "handled" = the row has a live request. Since the 2026-11-26 ladder it is NO
+   longer the sort's first branch (Pending leads the ladder) — it is only the
+   Arrange-button / summary vocabulary. NOT the same thing as "the countdown is
+   hidden" — since 2026-11-07 only approved/completed hide it (a pending row
+   shows the countdown; see receipt 3). */
 const isHandled = (r: Row): boolean => ['pending', 'approved', 'completed'].includes(r.statusKey);
 
 test.use({ storageState: '.auth/staff-5425.json' });
@@ -136,16 +138,25 @@ test('receipt 3 — the countdown shows while the class date still matters', asy
   }
 });
 
-test('receipt 4 — handled rows sort AFTER the rows that need action', async ({ page }) => {
-  const flags = (await rows(page)).map(isHandled);
-  if (!flags.includes(true)) {
-    test.info().annotations.push({ type: 'fixture', description: 'no handled row — the grouping law is asserted on the needs-action prefix only' });
-    expect(flags.every((f) => f === false), 'without handled rows every row is needs-action').toBe(true);
-    return;
-  }
+test('receipt 4 — the opening order is the LADDER, and the Status header owns the arrow', async ({ page }) => {
+  /* 2026-11-26 (user ruling) supersedes the merge-one-table R12/S12.3 law this
+     receipt used to pin ("once the handled group starts, it never returns to
+     needs-action"). The order is now Pending → Rejected → Need to Arrange →
+     Approved → Completed, so a handled row LEADS and needs-action rows follow it.
+     What survives is the guarantee that matters to a reader: the order is a
+     priority ladder, never an alphabet, and it never scatters a status. */
+  const RANK: Record<string, number> = { pending: 0, rejected: 1, none: 2, approved: 3, completed: 4 };
+  const rowsOnPage = await rows(page);
+  const ranks = rowsOnPage.map((r) => RANK[r.statusKey] ?? 2);
 
-  const firstHandled = flags.indexOf(true);
-  expect(flags.slice(firstHandled).every(Boolean), 'D8: once the handled group starts, it never returns to needs-action').toBe(true);
+  expect(
+    ranks.every((rank, i) => i === 0 || ranks[i - 1] <= rank),
+    'the ladder never steps backwards: ' + rowsOnPage.map((r) => r.statusKey).join(' | '),
+  ).toBe(true);
+
+  await expect(page.locator('#tableHead th.col-status'), 'the arrow starts on Request Status').toHaveAttribute('aria-sort', 'ascending');
+  await expect(page.locator('#tableHead th.col-status .sort-arrow'), 'and is visible there').toBeVisible();
+  await expect(page.locator('#tableHead th.col-original .sort-arrow'), 'not on Original Slot').toHaveCount(0);
 });
 
 test('receipt 5 — the phone card opens the same pop-up', async ({ page }) => {
@@ -297,8 +308,8 @@ test('receipt 10 — the status filter drops Cancelled, and a stale saved filter
 
   const values = await page.$$eval('#statusFilter option', (els) =>
     els.map((e) => (e as HTMLOptionElement).value));
-  expect(values, 'the filter offers every state this page can display, and only those').toEqual([
-    'all', 'none', 'pending', 'approved', 'rejected', 'completed',
+  expect(values, 'the filter offers every state this page can display, only those, and in the LADDER order (2026-11-26)').toEqual([
+    'all', 'pending', 'rejected', 'none', 'approved', 'completed',
   ]);
 
   // a filter saved BEFORE the removal still says "cancelled"
