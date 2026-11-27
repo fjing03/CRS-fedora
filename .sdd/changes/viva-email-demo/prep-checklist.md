@@ -15,7 +15,9 @@ landing in a DCIT staff inbox from the auto-reject rule, plus the in-app notice.
 - Auto-reject fires when the proposed start is ≤ 180 working minutes away **or already past**
   (`WorkingHours::gapMinutes()` returns 0 for a past target), so a stale pending row is always due.
 
-**Held-back address (user instruction):** `4127 Patricia G Kissol` stays `.invalid`.
+**Held-back addresses (user instructions, final):** `3825 Teng Nga Sing` (`tengns@`)
+stays `.invalid` and `4127 Patricia G Kissol` now carries the demo mailbox
+`poongfj@gmail.com` — neither is unmasked on the day.
 
 ## Timeline
 
@@ -24,9 +26,9 @@ landing in a DCIT staff inbox from the auto-reject rule, plus the in-app notice.
 | now → **Wed 2 Dec** | last moment to create 5770's pending request (3-working-day booking gate) |
 | now → 6 Dec | reject #34 and #36 **while the stubs are still in place**; rehearse on `class_replacement_testing` |
 | 6 Dec | snapshot, stage the unmask script, verify the pending row |
-| **7 Dec ~11:30** | snapshot already done → unmask 9 rows → clear caches → start worker |
+| **7 Dec ~11:30** | snapshot already done → unmask the **8** DCIT rows → clear caches → start worker |
 | **7 Dec 12:00** | `requests:auto-reject` → in-app notice + real email to 5770 |
-| 7 Dec after | revert 9 rows, stop worker, log |
+| 7 Dec after | revert those 8 rows, stop worker, log |
 
 ## 1. Create 5770's pending request (do by Wed 2 Dec)
 
@@ -59,7 +61,7 @@ pg_restore --list <the dump> | head   # must open
 sha256sum <the dump>
 ```
 
-## 4. Unmask the 9 DCIT rows (one transaction)
+## 4. Unmask the 8 DCIT rows (one transaction)
 
 Print the target first and refuse on any mismatch (db name, port, socket, data dir).
 Each `UPDATE` is guarded on its current `.invalid` value, so a re-run is a no-op.
@@ -70,7 +72,6 @@ UPDATE users SET email = replace(email, '.invalid', ''), updated_at = now()
  WHERE email IN (
    'chienge@tarc.edu.my.invalid',
    'leeyeefong@tarc.edu.my.invalid',
-   'tengns@tarc.edu.my.invalid',
    'christopherl@tarc.edu.my.invalid',
    'surayaini@tarc.edu.my.invalid',
    'norshikin@tarc.edu.my.invalid',
@@ -82,7 +83,8 @@ UPDATE users SET email = replace(email, '.invalid', ''), updated_at = now()
 COMMIT;
 ```
 
-Not touched: `4127 patriciagk@` (held back), `5770 limjz@` (already real),
+Not touched: `3825 tengns@` (held back), `4127 patriciagk@` (superseded — now
+`poongfj@gmail.com`, the demo mailbox), `5770 limjz@` (already real),
 DACB 4363/5254, DSSH 3799, all 155 students.
 
 ```
@@ -107,7 +109,7 @@ Then show: 5770's bell (in-app notice, decision maker `System`) and the Gmail in
 BEGIN;
 UPDATE users SET email = email || '.invalid', updated_at = now()
  WHERE email IN (
-   'chienge@tarc.edu.my', 'leeyeefong@tarc.edu.my', 'tengns@tarc.edu.my',
+   'chienge@tarc.edu.my', 'leeyeefong@tarc.edu.my', 'christopherl@tarc.edu.my',
    'christopherl@tarc.edu.my', 'surayaini@tarc.edu.my', 'norshikin@tarc.edu.my',
    'mohdnurrahmat@tarc.edu.my', 'jeftheredward@tarc.edu.my', 'danielroyd@tarc.edu.my'
  );
@@ -134,7 +136,10 @@ discards the demo's own writes (the 5770 booking, the #34/#36 rejections).
 - Unmasking early (before the presentation morning) means any stray demo click emails real staff.
 - 5770's request is single-use: if it is approved or rejected earlier, there is no second chance.
 - The pending row reserves its Wed 2 Dec cells until 7 Dec; week-5 grids show them as occupied.
-- `chienge@`, `tengns@` and `patriciagk@` are stated by the user to be real addresses; the first two
-  are included, the third is held back deliberately.
-- Send volume on the day: 1 email to 5770, plus whatever the rest of the demo triggers
+- `chienge@`, `tengns@` and `patriciagk@` are stated by the user to be real addresses; `chienge@`
+  and `christopherl@` are included, `tengns@` is held back, and `4127` was moved to
+  `poongfj@gmail.com` on 2026-11-27.
+- Counts to confirm on the day: **8** rows unmasked, **12** staff left `.invalid`,
+  and the two non-stub staff rows are `5770 limjz@` + `4127 poongfj@gmail.com`.
+- Send volume: 1 email to the proposer, plus whatever else the demo triggers
   (a submit alerts both PLs — real addresses after unmasking).
