@@ -50,21 +50,8 @@
  *   CRS_BASE=http://127.0.0.1:8000 npx playwright test tests/mpu3232-handcheck.spec.ts
  */
 
-import { test, expect, type Page } from '@playwright/test';
-
-const BASE = process.env.CRS_BASE ?? 'http://127.0.0.1:8000';
-const STAFF_ID = process.env.CRS_STAFF_ID ?? '4363';
-const PASSWORD = process.env.CRS_STAFF_PASSWORD ?? 'Tarumt@2026';
-
-/** The half-hour grid, index → clock label (ui-common.js `hours`). */
-const HOURS = [
-  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-  '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
-  '17:00', '17:30', '18:00', '18:30',
-];
-
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+import { test, expect } from '@playwright/test';
+import { BASE, DAYS, clock, readGrid, availableHours, selectWeek } from './helpers/arrangement-grid';
 
 /** Week 12 of semester 202605 — the 0-based index the week selector uses. */
 const WEEK_INDEX = 11;
@@ -95,114 +82,11 @@ const EXPECTED_BLOCKED: Array<[number, number, string]> = [
   [4, 16, 'Fri 16:00 — cohort core module BMIT3273 14:30–16:30'],
 ];
 
-type GridSnapshot = {
-  week: number | null;
-  weekText: string | null;
-  venue: string | null;
-  marks: Record<number, Record<number, string>>;
-};
-
-/** Reads the painted grid: day → hour → one-letter mark. */
-async function readGrid(page: Page): Promise<GridSnapshot> {
-  return page.evaluate(() => {
-    const table = document.getElementById('timetable');
-    if (!table) throw new Error('#timetable not found — is this the arrangement page?');
-
-    const markOf = (cls: string): string => {
-      if (cls.includes('cell-available')) return 'A';
-      if (cls.includes('cell-selected')) return 'S';
-      if (cls.includes('cell-pending')) return 'P';
-      if (cls.includes('cell-reserved')) return 'R';
-      if (cls.includes('cell-occupied')) return 'X';
-      if (cls.includes('cell-sun')) return 'u';
-      if (cls.includes('too-soon')) return 't';
-      return '?';
-    };
-
-    const marks: Record<number, Record<number, string>> = {};
-    for (const el of table.querySelectorAll('.cell-content')) {
-      const td = el.closest('td') as HTMLTableCellElement | null;
-      if (!td || td.dataset.day === undefined || td.dataset.hour === undefined) continue;
-      const day = Number(td.dataset.day);
-      const hour = Number(td.dataset.hour);
-      (marks[day] ??= {})[hour] = markOf(el.className);
-    }
-
-    const selector = document.getElementById('weekSelector') as HTMLSelectElement | null;
-    const trigger = document.querySelector('#buildingSelectorDropdown .venue-dd-label');
-
-    return {
-      week: typeof (window as any).weekNav?.currentWeek === 'number'
-        ? (window as any).weekNav.currentWeek
-        : null,
-      weekText: selector?.selectedOptions?.[0]?.textContent?.trim() ?? null,
-      venue: trigger?.textContent?.trim() ?? null,
-      marks,
-    };
-  });
-}
-
-/** Cell indices that read AVAILABLE on a day. */
-function availableHours(snapshot: GridSnapshot, day: number): number[] {
-  const row = snapshot.marks[day] ?? {};
-  return Object.keys(row)
-    .map(Number)
-    .filter((h) => row[h] === 'A')
-    .sort((a, b) => a - b);
-}
-
-function clock(h: number): string {
-  return `${HOURS[h]}–${HOURS[h + 1] ?? '19:00'}`;
-}
-
-/**
- * One login per run: Fortify throttles staff logins at 5 a minute, so the whole
- * receipt is a single test rather than one test per assertion.
- */
-async function login(page: Page): Promise<void> {
-  await page.goto(`${BASE}/login/staff`, { waitUntil: 'networkidle' });
-  await page.fill('#login_id', STAFF_ID);
-  await page.fill('#password', PASSWORD);
-  await page.click('#loginBtn');
-  await page.waitForURL(/my-timetable|dashboard/, { timeout: 20_000 });
-}
-
-/** Selects a week through the real control and waits for the grid to settle. */
-async function selectWeek(page: Page, index: number): Promise<number> {
-  const elapsed = await page.evaluate(async (target) => {
-    const selector = document.getElementById('weekSelector') as HTMLSelectElement;
-    const table = document.getElementById('timetable') as HTMLTableElement;
-
-    const paintedCells = (): string => {
-      let out = '';
-      for (const el of table.querySelectorAll('.cell-content')) {
-        const td = el.closest('td') as HTMLTableCellElement | null;
-        if (!td) continue;
-        out += td.dataset.day + ':' + td.dataset.hour + ':' + el.className.length + '|';
-      }
-      return out;
-    };
-
-    const before = paintedCells();
-    const started = performance.now();
-    selector.value = String(target);
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-
-    for (let i = 0; i < 600; i++) {
-      await new Promise((r) => setTimeout(r, 10));
-      const nav = (window as any).weekNav;
-      if (nav && nav.currentWeek === target && paintedCells() !== before) {
-        return performance.now() - started;
-      }
-    }
-    return -1;
-  }, index);
-
-  expect(elapsed, 'the grid must report a repaint for the selected week').toBeGreaterThanOrEqual(0);
-  return elapsed;
-}
-
 test.describe('MPU-3232 hand-check (Objective 5, read-only)', () => {
+  // .auth/staff-4363.json is written by the setup project, which runs first —
+  // so this receipt never spends a login of its own.
+  test.use({ storageState: '.auth/staff-4363.json' });
+
   test('the week-12 grid matches the hand-derived slots, and recalculation stays under 500 ms', async ({ page }) => {
     const writeRequests: string[] = [];
     page.on('request', (request) => {
@@ -211,7 +95,6 @@ test.describe('MPU-3232 hand-check (Objective 5, read-only)', () => {
       }
     });
 
-    await login(page);
     await page.goto(
       `${BASE}/replacement-arrangement?session=1&week=12&from=my-timetable`,
       { waitUntil: 'networkidle' },
