@@ -792,6 +792,22 @@
         }
         .sel-summary-action #submitTip { flex: 0 0 auto; }
 
+        /* 2026-11-27 — a week with no free cell for this class used to read as an empty
+           grid: the reader had to infer "nothing here" from the absence of green. The
+           note names the state instead, sits ABOVE the grid so it is seen before the
+           empty cells are, and uses tokens only: the same grey box the cancel modal and
+           the submit review already use. */
+        .ra-empty-note {
+            margin: 0 0 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--color-surface-variant);
+            color: var(--color-on-surface-variant);
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+        .ra-empty-note[hidden] { display: none; }
+
         @media (max-width: 1024px) {
             .sel-summary-grid {
                 grid-template-columns: repeat(2, 1fr);
@@ -2719,7 +2735,43 @@
              REMOVED — the venue filter still runs, it just no longer narrates itself
              in a line above the grid. -->
 
+        {{-- 2026-11-27 — Objective 1's third measurable check, in words: "a clear
+             message must be shown when no common slot is found". Hidden until the grid
+             has cells and none of them is selectable, so an unrendered grid (no subject
+             chosen yet) never shows it. role="status" = it is announced when it appears. --}}
+        <p class="ra-empty-note" id="raEmptyNote" role="status" hidden>No common free slot this week. Try another week, or another venue.</p>
+
+
         @include('partials.ui-grid-table')
+
+        @once
+        <script>
+        (function () {
+            /* The grid is rebuilt by the page's own scripts (week change, venue change,
+               a venue re-filter), so the note follows the DOM instead of any one call
+               site: one observer per body, tracked so a Livewire morph cannot stack
+               listeners. It reads the same cells the reader sees. */
+            var host = document.getElementById('gridScroll');
+            var note = document.getElementById('raEmptyNote');
+            if (!host || !note || note.dataset.wired === '1') return;
+            note.dataset.wired = '1';
+            var sync = function () {
+                var body = document.getElementById('tableBody');
+                if (!body) { note.hidden = true; return; }
+                var cells = body.querySelectorAll('.cell-content').length;
+                var free = body.querySelectorAll('.cell-content.cell-available').length;
+                note.hidden = !(cells > 0 && free === 0);
+            };
+            new MutationObserver(sync).observe(host, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class']
+            });
+            sync();
+        })();
+        </script>
+        @endonce
 
         {{-- SDD arrangement-slot-ownership-legend (user law, 2026-11-06; rewritten
              2026-11-11 on the user's ruling): COLOUR alone now says "cannot book"

@@ -1,3 +1,25 @@
+## 2026-11-27 — a week with no free cell now says so
+
+The grid answered "nothing is available this week" with silence. Every cell read as taken and the
+reader had to infer the state from the absence of green — the one promise in Chapter 1 §1.1.1's
+third check that had no surface of its own.
+
+A line now sits between the setup cards and the timetable, so it is read before the empty cells are:
+**No common free slot this week. Try another week, or another venue.** It borrows the grey box the cancel modal and the submit review already use
+(`--color-surface-variant`, `--radius-sm`, 10 × 12px), so it reads as a note and not as an error.
+It appears only when the grid has cells and **none** of them is selectable, so a page with no
+subject chosen yet stays clean, and it clears itself the moment a free cell returns. `role="status"`
+announces it when it appears. No new colour, no new font size step, no new dependency.
+
+It follows the DOM rather than any one call site, because the grid is rebuilt on a week change, a
+venue change and a venue re-filter — one `MutationObserver` per grid wrapper, guarded so a Livewire
+re-morph cannot stack listeners.
+
+Receipt: `tests/arrangement-no-free-slot-note.spec.ts` — hidden with free cells, visible when none
+is free, hidden again after one returns. No seeded week has zero free cells, so the trigger is
+reached by a disclosed client-only class swap in the open page, the same technique
+`timetable-responsive.spec.ts` item 11 uses for the empty week. No database write.
+
 ## 2026-11-20 — the timetable starts higher on tablets
 
 From 769 to 1100px, the setup cards sit two per row instead of stacking. Without an original slot, the empty Class Details card stays out of the way and Selection Summary spans the row. At 1024×768, the timetable header and part of the first day are visible without scrolling. The phone sheet and wider desktop layout are unchanged.
