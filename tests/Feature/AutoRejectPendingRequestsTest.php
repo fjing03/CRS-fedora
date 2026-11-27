@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Actions\AutoRejectRequest;
+use App\Livewire\NavNotifications;
+use App\Mail\ReplacementDecided;
 use App\Models\AuditLog;
 use App\Models\ClassException;
 use App\Models\ClassSession;
@@ -11,6 +13,7 @@ use App\Models\Faculty;
 use App\Models\Holiday;
 use App\Models\Lecturer;
 use App\Models\Module;
+use App\Models\Notification;
 use App\Models\ReplacementRequest;
 use App\Models\ReplacementRequestSlot;
 use App\Models\Semester;
@@ -24,6 +27,9 @@ use App\Support\WorkingHours;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -193,6 +199,71 @@ final class AutoRejectPendingRequestsTest extends TestCase
         $this->assertSame(0, ReplacementRequestSlot::query()->where('replacement_request_id', $row->id)->count());
         $this->assertSame(0, TimeSlot::query()->where('status', 'pending')->count());
         $this->assertSame(2, TimeSlot::query()->where('status', 'available')->where('version', 3)->count());
+    }
+
+    public function test_auto_rejection_notifies_the_proposer_once_with_the_full_proposed_span(): void
+    {
+        Mail::fake();
+        $request = $this->pendingRequest('2026-11-06', '10:00:00');
+
+        $this->artisan('requests:auto-reject --dry-run')->assertExitCode(0);
+        $this->assertDatabaseCount('notifications', 0);
+        Mail::assertNothingQueued();
+
+        $this->artisan('requests:auto-reject')->assertExitCode(0);
+        $this->artisan('requests:auto-reject')->assertExitCode(0);
+
+        $notice = Notification::query()->sole();
+        $this->assertSame($this->lecturer->id, $notice->user_id);
+        $this->assertSame($request->id, $notice->request_id);
+        $this->assertSame('rejected', $notice->type);
+        $this->assertSame('/my-request-history-ui', $notice->link);
+        $this->assertStringContainsString('rejected by System', $notice->body);
+        $this->assertStringContainsString(AutoRejectRequest::REASON, $notice->body);
+        Livewire::actingAs($this->lecturer)
+            ->test(NavNotifications::class, ['island' => 'panel'])
+            ->assertSee('by System');
+        Mail::assertQueued(ReplacementDecided::class, 1);
+        Mail::assertQueued(ReplacementDecided::class, fn (ReplacementDecided $mail): bool => $mail->hasTo($this->lecturer->email)
+            && $mail->requestId === $request->id
+            && $mail->decision === 'rejected'
+            && $mail->decidedBy === 'System'
+            && $mail->reason === AutoRejectRequest::REASON
+            && $mail->replacementSchedule === 'Fri, 6 Nov 2026, 10:00 AM ~ 11:00 AM'
+            && $mail->replacementVenue === 'AR101');
+    }
+
+    public function test_a_rolled_back_auto_rejection_sends_neither_notice(): void
+    {
+        Mail::fake();
+        $request = $this->pendingRequest('2026-11-06');
+
+        DB::beginTransaction();
+        try {
+            $this->assertTrue(app(AutoRejectRequest::class)($request->id));
+            $this->assertDatabaseCount('notifications', 0);
+            Mail::assertNothingQueued();
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertSame('pending', $request->refresh()->status);
+        $this->assertDatabaseCount('notifications', 0);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_a_mail_queue_failure_leaves_the_in_app_notice_and_does_not_stop_the_sweep(): void
+    {
+        $first = $this->pendingRequest('2026-11-06', '10:00:00');
+        $second = $this->pendingRequest('2026-11-06', '11:00:00');
+        Mail::shouldReceive('to')->twice()->with($this->lecturer->email)
+            ->andThrow(new RuntimeException('Queue unavailable'));
+
+        $this->artisan('requests:auto-reject')->assertExitCode(0);
+
+        $this->assertSame('rejected', $first->refresh()->status);
+        $this->assertSame('rejected', $second->refresh()->status);
+        $this->assertDatabaseCount('notifications', 2);
     }
 
     public function test_the_three_hour_boundary_itself_is_rejected(): void

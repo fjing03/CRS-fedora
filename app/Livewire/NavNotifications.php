@@ -777,7 +777,8 @@ class NavNotifications extends Component
      * notification, and whether the actor is the recipient.
      *
      *   submitted / awaiting  → the proposer (the person who submitted)
-     *   any decision / update → the approver, else the proposer
+     *   automatic rejection   → System
+     *   other decision/update → the approver, else the proposer
      *   class-level rows      → the session's lecturer
      *
      * `staff_line` is the OTHER party; this is the SENDER. They coincide often,
@@ -793,6 +794,10 @@ class NavNotifications extends Component
         $request = $row->request_id !== null ? $requests->get((int) $row->request_id) : null;
 
         if ($request !== null) {
+            if ($row->type === 'rejected' && $request->status === 'rejected' && $request->approver_id === null) {
+                return [false, 'System'];
+            }
+
             $actor = in_array($row->type, ['submitted', 'awaiting'], true)
                 ? $request->proposer
                 : ($request->approver ?? $request->proposer);

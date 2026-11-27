@@ -110,9 +110,13 @@ the "no `MAIL_ENCRYPTION`" finding was re-verified in
 | FR | Mailable | Who | When |
 |---|---|---|---|
 | 4.15 | `ReplacementSubmitted` | every `lecturers.is_pl` PL | a submit succeeds |
-| 2.13 | `ReplacementDecided` | the proposer (Q13: even when the PL is the proposer) | approve / reject (+ the reason when rejected) |
+| 2.13 | `ReplacementDecided` | the proposer (Q13: even when the PL is the proposer) | approval, PL rejection, or auto-rejection (+ the reason when rejected) |
 | 1.9 | `ReplacementApprovalNotice` | the affected cohorts' students | approve only |
 | 1.9 | `ClassCancellationNotice` | affected cohort students only; one email each per action | original or approved replacement cancelled, after commit; log-only |
+
+Auto-rejection records an in-app decision notice for the proposer and queues its
+email after commit. Both name `System` as the decision maker. The email uses the
+same default mailer as a PL rejection.
 
 The three request emails are capture-at-QUEUE-TIME (the mail body is a snapshot built from
 the PRE-release row state — a rejected row's deleted junction never blocks

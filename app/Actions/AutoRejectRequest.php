@@ -2,10 +2,17 @@
 
 namespace App\Actions;
 
+use App\Mail\ReplacementDecided;
 use App\Models\AuditLog;
 use App\Models\ReplacementRequest;
+use App\Models\Semester;
 use App\Models\TimeSlot;
+use App\Models\Venue;
+use App\Services\ReplacementRequestMapper;
+use App\Support\Notifications\NotificationEmitter;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * The auto-reject rule's write leg (user brief "Auto-Reject Pending Requests",
@@ -26,9 +33,7 @@ use Illuminate\Support\Facades\DB;
  *    PROPOSER — `audit_logs.user_id` is NOT NULL, and the honest subject of this
  *    transition is the lecturer whose window closed.
  *
- * No mail: the sweep can run at any hour, and the in-app feed already derives
- * the rejection from the status (`NavNotifications`), so the lecturer still
- * gets the receipt where every other decision lands.
+ * The proposer gets an in-app notice and queued email after commit.
  */
 final class AutoRejectRequest
 {
@@ -52,6 +57,10 @@ final class AutoRejectRequest
             if ($locked === null || (string) $locked->status !== 'pending') {
                 return false;
             }
+
+            // Capture the complete proposed span before release deletes its junction rows.
+            $mapper = app(ReplacementRequestMapper::class);
+            $span = $mapper->span($locked);
 
             /* 2026-11-11 (SDD cancel-whole-day, T1): the release lives in ONE
                action now. Auto-reject keeps its NON-STRICT policy — a drifted slot
@@ -91,6 +100,44 @@ final class AutoRejectRequest
                     'slots' => $freed,
                 ],
             ]);
+
+            DB::afterCommit(function () use ($locked, $span, $mapper): void {
+                $proposer = $locked->proposer;
+                if ($proposer === null) {
+                    return;
+                }
+
+                $session = $locked->classSession;
+                $moduleCode = (string) ($session?->module->module_code ?? '');
+
+                rescue(fn () => app(NotificationEmitter::class)->requestDecided(
+                    $proposer,
+                    'rejected',
+                    $moduleCode,
+                    (string) ($session->session_type ?? ''),
+                    $locked->id,
+                    $locked->week_number,
+                    'System',
+                    self::REASON,
+                ));
+
+                // A queue failure is reported, but must not stop the sweep.
+                rescue(function () use ($proposer, $locked, $span, $mapper, $moduleCode): void {
+                    $semester = Semester::find($locked->semester_id);
+                    $schedule = $semester === null ? null : $mapper->mailSchedule($span, Carbon::parse((string) $semester->start_date));
+                    $venue = $span === null ? null : Venue::find($span['venue_id']);
+
+                    Mail::to((string) $proposer->email)->queue(new ReplacementDecided(
+                        $locked->id,
+                        $moduleCode,
+                        'rejected',
+                        $schedule ?? 'Unavailable',
+                        (string) ($venue->room_code ?? 'Unavailable'),
+                        self::REASON,
+                        'System',
+                    ));
+                });
+            });
 
             return true;
         });
