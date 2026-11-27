@@ -4163,7 +4163,7 @@
                         const allPending = matches.length > 0
                             && matches.every(b => b[4] === 'pending');
                         const header = allPending
-                            ? '\u23F3 Pending make-up \u2014 awaiting approval'
+                            ? '\u23F3 Pending request \u2014 awaiting approval'
                             : '\u26A0 Occupied \u2014 ' + blocks.length
                                 + ' class' + (blocks.length > 1 ? 'es' : '') + ' in the way';
                         const ctx = (typeof courseCtx === 'function') ? courseCtx() : null;

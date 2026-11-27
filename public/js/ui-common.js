@@ -6611,7 +6611,7 @@ const CancelClassModal = {
            already entity-escaped above, so it is safe to append, and the newlines become separators. */
         const noteDetail = '<span class="sr-only"> \u2014 ' + lines.split('\n').filter(Boolean).join('; ') + '</span>';
         return '<p class="cancel-day-note" data-tip="' + esc(lines) + '">' +
-            (makeUps.length === 1 ? '1 make-up block' : makeUps.length + ' make-up blocks') +
+            (makeUps.length === 1 ? '1 requested block' : makeUps.length + ' requested blocks') +
             ' that day ' +
             (makeUps.length === 1 ? 'belongs' : 'belong') +
             ' to another week \u2014 cancel ' + (makeUps.length === 1 ? 'it' : 'them') + ' from ' +

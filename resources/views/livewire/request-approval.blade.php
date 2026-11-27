@@ -1030,7 +1030,7 @@
                 var m = /class="request-age ([a-z-]+)"[^>]*>([^<]*)</.exec(requestAgeHtml(r.requestedAt));
                 var ageHtml = m ? '<span class="cl-req-age ' + m[1] + '">' + m[2] + '</span>' : '';
                 var slot = r.slotValidity === 'conflict'
-                    ? '<span class="slot-badge slot-conflict" data-tip="This make-up slot is NO LONGER FREE">\u26a0</span>'
+                    ? '<span class="slot-badge slot-conflict" data-tip="This requested slot is NO LONGER FREE">\u26a0</span>'
                     : '<span class="slot-badge slot-valid" data-tip="Slot available">\u2713</span>';
 
                 return '<div class="cl-rc-head">' +
@@ -1173,7 +1173,7 @@
                 (r.slotValidity === 'conflict' ? '⚠' : '✓') + '</span> ';
             var conflictFact = r.status === 'Pending'
                 ? '<span class="df-item df-item--full"><span class="df-label">Slot Validity</span>' +
-                    slotBadgeInline + (r.slotValidity === 'conflict' ? 'This make-up slot is NO LONGER FREE' : 'Slot available') + '</span>'
+                    slotBadgeInline + (r.slotValidity === 'conflict' ? 'This requested slot is NO LONGER FREE' : 'Slot available') + '</span>'
                 : '';
 
             /* one badge-led fact per row (decision 3): Staff (Proposer) · Status ·
@@ -1269,7 +1269,7 @@
                `slotBadgeInline` is a green tick / red warning circle — so the
                words beside it must not repeat it ("✓ ✓ Slot available") */
             const validityText = r.slotValidity === 'conflict'
-                ? 'This make-up slot is NO LONGER FREE' + (r.conflictReason ? ' — ' + r.conflictReason : '')
+                ? 'This requested slot is NO LONGER FREE' + (r.conflictReason ? ' — ' + r.conflictReason : '')
                 : 'Slot available';
 
             /* 2026-11-07 (user, "Modal Tab Order & Class Type Display"): the
@@ -1480,7 +1480,10 @@
             }
             const first = conflicts[0];
             const more = conflicts.length > 1 ? ' (+' + (conflicts.length - 1) + ' more)' : '';
-            toast.show('Request #' + first.id + ' — ' + (first.conflict_reason || 'Slot conflict') + more, 'error', 5000);
+            const message = first.conflict_reason === 'already decided'
+                ? 'Request #' + first.id + ' is no longer pending.'
+                : 'Request #' + first.id + ' — ' + (first.conflict_reason || 'Slot conflict');
+            toast.show(message + more, null, 5000);
         }
 
         // ── Review next auto-advance (§7j) ──

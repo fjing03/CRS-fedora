@@ -308,7 +308,7 @@
             'summaryScope' => 'filtered',
             'cards' => [
                 ['class' => 'card-conflict', 'valueId' => 'summaryNeeds', 'label' => 'Classes to Arrange',
-                    'bullets' => ['Still needs action', 'No request yet', '<strong class="summary-excluded">Needs make-up</strong>'],
+                    'bullets' => ['Still needs action', 'No request yet', '<strong class="summary-excluded">Needs request</strong>'],
                     'explanation' => 'Your classes that <span class="warn-keyword">still need a replacement arranged</span> and have no request waiting.',
                     'detail' => [
                         'items' => [

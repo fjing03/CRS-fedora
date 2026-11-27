@@ -334,7 +334,7 @@
                     ],
                 ]],
             ['class' => 'card-conflict', 'valueId' => 'sumConflict', 'label' => 'Conflicts',
-                'bullets' => ['Cancelled/clash', 'Or a holiday', '<strong class="summary-excluded">Needs make-up</strong>'],
+                'bullets' => ['Cancelled/clash', 'Or a holiday', '<strong class="summary-excluded">Needs request</strong>'],
                 'explanation' => 'Classes that cannot run as scheduled — a <span class="warn-keyword">clash</span>, a cancellation, or a <strong>public holiday</strong>.',
                 'detail' => [
                     'items' => [
@@ -342,7 +342,7 @@
                         ['Cancelled', '<span>The class was called off.</span>'],
                         ['Public holiday', '<span>The whole day is closed.</span>'],
                     ],
-                    'foot' => 'Each conflict needs a make-up class to be arranged.',
+                    'foot' => 'Each conflict needs a requested class to be arranged.',
                 ]],
         ]
     ])
