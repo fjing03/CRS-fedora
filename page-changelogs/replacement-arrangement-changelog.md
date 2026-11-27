@@ -20,6 +20,21 @@ is free, hidden again after one returns. No seeded week has zero free cells, so 
 reached by a disclosed client-only class swap in the open page, the same technique
 `timetable-responsive.spec.ts` item 11 uses for the empty week. No database write.
 
+**Seeing it by hand.** Open `/replacement-arrangement?session=1&week=12&from=my-timetable` as staff
+`4363`, pick **Week 12** in the Week control (the page opens one week behind the URL), then run this
+in the browser console:
+
+```js
+document.querySelectorAll('#tableBody .cell-content.cell-available').forEach(c => c.classList.remove('cell-available'))
+```
+
+The line appears under the setup cards; refresh to clear it. Nothing is saved. Checked on
+2026-11-27 against all 102 classes in the manual box (`class_replacement_manual`, `:8031`), weeks
+1–14 — 1,428 class/week pairs in all: not one is empty, and the emptiest still offers 16 bookable
+one-hour slots (class 101, week 14). Saturday is always open, so the note cannot be reached by
+clicking alone; it takes a holiday week plus a venue closed at weekends to occur for real. The note
+is a safety net, not a routine message.
+
 ## 2026-11-20 — the timetable starts higher on tablets
 
 From 769 to 1100px, the setup cards sit two per row instead of stacking. Without an original slot, the empty Class Details card stays out of the way and Selection Summary spans the row. At 1024×768, the timetable header and part of the first day are visible without scrolling. The phone sheet and wider desktop layout are unchanged.
