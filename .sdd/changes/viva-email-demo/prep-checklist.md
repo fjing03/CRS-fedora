@@ -19,6 +19,10 @@ landing in a DCIT staff inbox from the auto-reject rule, plus the in-app notice.
 stays `.invalid` and `4127 Patricia G Kissol` now carries the demo mailbox
 `poongfj@gmail.com` — neither is unmasked on the day.
 
+**5770 is stubbed until the presentation.** `5770 limjz@tarc.edu.my` was set to
+`limjz@tarc.edu.my.invalid` on 2026-11-27 so no real mail can leak while testing;
+**un-stubbing it is the first line of the day-of unmask block (§4)**.
+
 ## Timeline
 
 | When | What |
@@ -61,7 +65,7 @@ pg_restore --list <the dump> | head   # must open
 sha256sum <the dump>
 ```
 
-## 4. Unmask the 8 DCIT rows (one transaction)
+## 4. Unmask the 8 DCIT rows + un-stub 5770 (one transaction)
 
 Print the target first and refuse on any mismatch (db name, port, socket, data dir).
 Each `UPDATE` is guarded on its current `.invalid` value, so a re-run is a no-op.
@@ -73,6 +77,7 @@ UPDATE users SET email = replace(email, '.invalid', ''), updated_at = now()
    'chienge@tarc.edu.my.invalid',
    'leeyeefong@tarc.edu.my.invalid',
    'christopherl@tarc.edu.my.invalid',
+   'limjz@tarc.edu.my.invalid',
    'surayaini@tarc.edu.my.invalid',
    'norshikin@tarc.edu.my.invalid',
    'mohdnurrahmat@tarc.edu.my.invalid',
@@ -110,7 +115,7 @@ BEGIN;
 UPDATE users SET email = email || '.invalid', updated_at = now()
  WHERE email IN (
    'chienge@tarc.edu.my', 'leeyeefong@tarc.edu.my', 'christopherl@tarc.edu.my',
-   'christopherl@tarc.edu.my', 'surayaini@tarc.edu.my', 'norshikin@tarc.edu.my',
+   'limjz@tarc.edu.my', 'surayaini@tarc.edu.my', 'norshikin@tarc.edu.my',
    'mohdnurrahmat@tarc.edu.my', 'jeftheredward@tarc.edu.my', 'danielroyd@tarc.edu.my'
  );
 -- expect UPDATE 9
@@ -127,7 +132,10 @@ discards the demo's own writes (the 5770 booking, the #34/#36 rejections).
 
 - [ ] viva checkout has the notices commit (`e2f7c00`) — without it the sweep sends nothing.
 - [ ] viva checkout has `f91a255` if cancellation mail is also shown.
-- [ ] `php artisan requests:auto-reject --dry-run` on viva shows exactly 1 due on the day.
+- [ ] `php artisan requests:auto-reject --dry-run` on viva reports what is due.
+- [ ] **viva now sweeps itself** (crontab line pinned to `class_replacement_viva`, added 2026-11-27):
+  any pending request is rejected within 5 minutes of becoming due, and the proposer is emailed.
+  A demo row must therefore be seeded to become due **during** the slot, not before.
 - [ ] Gmail app password still valid (`MAIL_PASSWORD` in `../CRS-demo/.env`).
 - [ ] Rehearsal of the same sweep done on `class_replacement_testing`, not viva.
 
@@ -139,7 +147,8 @@ discards the demo's own writes (the 5770 booking, the #34/#36 rejections).
 - `chienge@`, `tengns@` and `patriciagk@` are stated by the user to be real addresses; `chienge@`
   and `christopherl@` are included, `tengns@` is held back, and `4127` was moved to
   `poongfj@gmail.com` on 2026-11-27.
-- Counts to confirm on the day: **8** rows unmasked, **12** staff left `.invalid`,
-  and the two non-stub staff rows are `5770 limjz@` + `4127 poongfj@gmail.com`.
+- Counts to confirm on the day: **9** rows un-stubbed (8 DCIT + 5770), **4** staff left
+  `.invalid` (`tengns`, DACB 4363/5254, DSSH 3799), and the non-stub staff are those 9
+  plus `4127 poongfj@gmail.com`.
 - Send volume: 1 email to the proposer, plus whatever else the demo triggers
   (a submit alerts both PLs — real addresses after unmasking).
