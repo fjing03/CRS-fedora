@@ -35,9 +35,9 @@ test.describe('Programme Leader', () => {
     const { guide, opener, rules } = await showRules(page);
     await expect(rules.getByRole('heading', { name: /B009/ })).toBeVisible();
     await expect(rules.getByText('Practical (P)', { exact: true })).toBeVisible();
-    await expect(rules.locator('tbody tr')).toHaveCount(13);
-    await expect(rules.getByRole('row', { name: /AMCS1013/ })).toContainText('Tutorial (T)');
-    await expect(rules.getByRole('row', { name: /AMCS1013/ })).not.toContainText('Lecture (L)');
+    await expect(rules.getByRole('heading', { name: 'Course exceptions' })).toHaveCount(0);
+    await expect(rules.getByText('These courses can also use this room for the session types listed. Any room-wide restrictions still apply.', { exact: true })).toHaveCount(0);
+    await expect(rules.locator('.guide-module-exceptions')).toHaveCount(0);
     const ruleText = await rules.textContent();
     await page.keyboard.press(']');
     await expect(week).toHaveValue(originalWeek);
@@ -54,7 +54,7 @@ test.describe('Programme Leader', () => {
     await showRules(page);
     await expect(rules.getByRole('heading', { name: /B111/ })).toBeVisible();
     await expect(rules.getByText('Lecture (L)', { exact: true })).toBeVisible();
-    await expect(rules.getByText('No module exceptions are listed for this room.')).toBeVisible();
+    await expect(rules.getByText('No course exceptions are listed for this room.')).toBeVisible();
     await expect(rules.getByRole('table')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -63,11 +63,11 @@ test.describe('Programme Leader', () => {
     await expect(rules.getByRole('heading', { name: /B006/ })).toBeVisible();
     await expect(rules.getByText('Practical (P)', { exact: true })).toBeVisible();
     await expect(rules.getByText(/Every cohort must be from.*DFT, DSF, RSD/)).toContainText('including the defaults');
-    await expect(rules.locator('tbody tr')).toHaveCount(13);
+    await expect(rules.locator('.guide-module-exceptions')).toHaveCount(0);
   });
 
   for (const theme of ['light', 'dark']) {
-    test(`wide roster stays readable at 320px in ${theme}`, async ({ browser }, info) => {
+    test(`venue rules stay readable at 320px in ${theme}`, async ({ browser }, info) => {
       const context = await browser.newContext({ storageState: '.auth/staff-5425.json', viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
       try {
         const page = await context.newPage();
@@ -85,9 +85,9 @@ test.describe('Programme Leader', () => {
           expect(bounds!.height).toBeGreaterThanOrEqual(48);
         }
         await page.screenshot({ path: info.outputPath('rules-top.png'), animations: 'disabled' });
-        const last = rules.locator('tbody tr').last();
-        await last.scrollIntoViewIfNeeded();
-        await expect(last).toBeInViewport();
+        const restriction = rules.getByText(/Every cohort must be from.*DFT, DSF, RSD/);
+        await restriction.scrollIntoViewIfNeeded();
+        await expect(restriction).toBeInViewport();
         await expect(guide.getByRole('tab', { name: 'Venue rules' })).toBeInViewport({ ratio: 0.99 });
         await expect(close).toBeInViewport({ ratio: 0.99 });
         await page.screenshot({ path: info.outputPath('rules-end.png'), animations: 'disabled' });
@@ -125,23 +125,13 @@ for (const { staffId, hasMatch } of [{ staffId: '5770', hasMatch: true }, { staf
   test.describe(`Ordinary lecturer ${staffId}`, () => {
     test.use({ storageState: `.auth/staff-${staffId}.json` });
 
-    test('the initial guide markup includes only their matching exceptions', async ({ page }) => {
-      const response = await page.goto(`${PAGE}?venue=B006`);
-      const html = await response!.text();
-      const codes = await page.evaluate(source => {
-        const doc = new DOMParser().parseFromString(source, 'text/html');
-        return Array.from(doc.querySelectorAll('#guidePanel-venue-rules tbody td:first-child strong'), el => el.textContent);
-      }, html);
-      expect(codes).toEqual(hasMatch ? ['BMIT2013'] : []);
+    test('the guide omits the exception table but still explains the room', async ({ page }) => {
+      await page.goto(`${PAGE}?venue=B006`);
       const { rules } = await showRules(page);
+      await expect(rules.locator('.guide-module-exceptions')).toHaveCount(0);
       await expect(rules.getByText('Practical (P)', { exact: true })).toBeVisible();
       await expect(rules.getByText(/Every cohort must be from.*DFT, DSF, RSD/)).toBeVisible();
-      if (hasMatch) {
-        const exception = rules.getByRole('row', { name: /BMIT2013/ });
-        await expect(exception.getByRole('cell').last()).toHaveText('Lecture (L)');
-      } else {
-        await expect(rules.getByText('No exceptions apply to the classes you teach this semester.')).toBeVisible();
-      }
+      await expect(rules.getByText('No exceptions apply to the classes you teach this semester.')).toHaveCount(hasMatch ? 0 : 1);
     });
   });
 }

@@ -1790,8 +1790,8 @@
                         const e = subject.sessions[sid];
                         /* the session then EXPANDS into one row per flagged
                            occurrence (user request 2026-10-16) */
-                        const start = (e.startTime || '').slice(0, 5);
-                        const end = (e.endTime || '').slice(0, 5);
+                        const timeRange = to12h(e.startTime) + ' ~ ' + to12h(e.endTime);
+                        const duration = e.duration + (e.duration === 1 ? ' hr' : ' hrs');
                         const cohort = (e.cohortLabels && e.cohortLabels[0]) || (e.cohorts && e.cohorts[0]) || '';
                         const occs = e.conflictOccurrences && e.conflictOccurrences.length ? e.conflictOccurrences : [{ week: '', dayAbbr: e.dayAbbr || '', label: (e.date || ''), reason: e.conflictReason || '' }];
                         const fits = sessionFits(e);
@@ -1803,13 +1803,13 @@
                             item.dataset.cohort = cohort;
                             item.dataset.slots = String(e.durationSlots || 1);
                             item.dataset.fit = fits ? '1' : '0';
-                            /* row label — the user's requested format: type, week, day, date, time range */
-                            item.dataset.label = '(' + e.type + ')' + (occ.week ? ' W' + occ.week + ',' : '') + (occ.dayAbbr ? ' ' + occ.dayAbbr + ',' : '') + (occ.label ? ' ' + occ.label : '') + ' . ' + start + ' ~ ' + end;
+                            /* row label — one value for the option and selected trigger */
+                            item.dataset.label = '(' + e.type + ')' + (occ.week ? ' W' + occ.week + ',' : '') + (occ.dayAbbr ? ' ' + occ.dayAbbr + ',' : '') + (occ.label ? ' ' + occ.label : '') + ' . ' + timeRange + ' (' + duration + ')';
                             item.textContent = item.dataset.label;
                             /* details tooltip — the shared data-tip system (ui-common) renders any [data-tip] row */
                             item.setAttribute('data-tip', subject.code + ' ' + subject.name +
                                 ' · ' + (e.studentCount || 0) + ' students' + (cohort ? ' (' + cohort + ')' : '') +
-                                ' · usually ' + (e.venue || '—') + ' ' + (occ.dayAbbr || '') + ' ' + start + '–' + end +
+                                ' · usually ' + (e.venue || '—') + ' ' + (occ.dayAbbr || '') + ' ' + timeRange +
                                 ' · conflict: ' + (occ.reason || e.conflictReason || '—'));
                             item.dataset.week = String(occ.week || '');
                             item.onclick = function () { chooseSession(item); };

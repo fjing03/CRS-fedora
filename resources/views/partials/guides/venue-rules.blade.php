@@ -17,17 +17,18 @@
         @endif
     @endif
 
-    <h4>Module exceptions</h4>
+    {{-- <h4>Course exceptions</h4> --}}
     @if(! $venueGuideRules['hasRoomExceptions'])
-        <p>No module exceptions are listed for this room.</p>
+        <p>No course exceptions are listed for this room.</p>
     @elseif($venueGuideRules['exceptions'] === [])
         <p>No exceptions apply to the classes you teach this semester.</p>
     @else
-        <p>These modules can also use this room for the session types listed. Any room-wide restrictions still apply.</p>
+        {{-- <p>These courses can also use this room for the session types listed. Any room-wide restrictions still apply.</p> --}}
+        {{--
         <table class="guide-module-exceptions">
             <thead>
                 <tr>
-                    <th scope="col">Module</th>
+                    <th scope="col">Course</th>
                     <th scope="col">Additional session types</th>
                 </tr>
             </thead>
@@ -45,5 +46,6 @@
                 @endforeach
             </tbody>
         </table>
+        --}}
     @endif
 @endif

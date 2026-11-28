@@ -37,7 +37,8 @@ for (const { width, height, touch, theme } of cases) {
       const arrow = trigger.locator('.dd-arrow');
       const subject = modal.locator('#intentSubjectSelect');
       await expect(modal).toBeVisible();
-      await expect(label).toHaveText(/\d{2}:\d{2} ~ \d{2}:\d{2}/);
+      const sessionTimeAndDuration = /\d{1,2}:\d{2} (?:AM|PM) ~ \d{1,2}:\d{2} (?:AM|PM) \(\d+(?:\.\d+)? hrs?\)$/;
+      await expect(label).toHaveText(sessionTimeAndDuration);
       // Let the sheet's own opening transition finish before comparing its bounds.
       await modal.locator('.modal').evaluate(async el => {
         await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
@@ -87,6 +88,7 @@ for (const { width, height, touch, theme } of cases) {
       expect(listFit).toMatchObject({ inside: true, noHorizontalScroll: true, optionHit: true });
       if (width <= 600) expect(listFit.above).toBe(true);
       await page.screenshot({ path: info.outputPath('picker-open.png') });
+      await expect(option).toHaveText(sessionTimeAndDuration);
       const optionText = await option.innerText();
       await hit(option);
       await expect(panel).toBeHidden();

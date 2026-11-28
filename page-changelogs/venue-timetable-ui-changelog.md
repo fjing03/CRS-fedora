@@ -1,3 +1,7 @@
+## 2026-11-26 — Hide the course exceptions table and introduction
+
+In **How to use this page → Venue rules**, the **Course exceptions** heading, introductory sentence and table are commented out. The empty-state messages and booking rules are unchanged.
+
 ## 2026-11-26 — Show class ownership with fill on paper
 
 On the Venue Timetable printout, a darker fill marks your classes and a lighter fill marks other lecturers’ classes. All class blocks use the same 1px border. The ownership hint stays on the whole-semester sheet.
@@ -5,6 +9,10 @@ On the Venue Timetable printout, a darker fill marks your classes and a lighter 
 ## 2026-11-26 — Show session types on paper
 
 The printout shows the session type with the course code in the left corner, for example `AMCS6767(T)`. The course label takes priority over the surname when the corner row is tight. Week and semester print options are unchanged.
+
+## 2026-11-26 — Port the viva session picker and venue guide wording
+
+**Select a Session** uses the 12-hour clock in the options, selected value and tooltip. The options and selected value also show the actual class duration, e.g. `9:00 AM ~ 11:00 AM (2 hrs)`. The **Venue rules** tab uses **Course exceptions** and **Course**. Slot fit, booking and venue rules are unchanged.
 
 ## 2026-11-26 — holiday backgrounds stay out of occupied slots
 
