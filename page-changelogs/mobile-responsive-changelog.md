@@ -1,5 +1,9 @@
 # Changelog — Mobile Responsive + Nav Drawer
 
+## 2026-11-26 — Environment label beside the logo
+
+Ported the viva header label. Local testing shows **For Testing** and local development shows **For Developing**. `CRS_ENVIRONMENT_LABEL` can set `Testing`, `Viva` or `Developing` explicitly. When the label is shown, the header switches to the existing drawer sooner so the navigation controls still fit. No change to database selection.
+
 ## Files Changed
 
 ### `resources/views/partials/ui-nav-bar.blade.php`

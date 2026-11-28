@@ -22,6 +22,15 @@
             ? \App\Models\ReplacementRequest::query()->where('status', 'pending')->count() : null;
     }
     $items = $navItems ?? $roleItems ?? [];
+    $environmentLabel = config('app.environment_label');
+    // The local dev and manual testing servers share this checkout and .env.
+    if ($environmentLabel === null && app()->environment('local') && config('database.default') === 'pgsql') {
+        $environmentLabel = match (config('database.connections.pgsql.database')) {
+            'class_replacement_testing' => 'Testing',
+            'class_replacement_fresh' => 'Developing',
+            default => null,
+        };
+    }
     $identity = $user ? [
         'name'     => $user->displayName(),
         'id'       => $user->loginId(),
@@ -33,6 +42,9 @@
 <div class="top-bar">
     <div class="top-logo" onclick="navigateHome()">
         <img src="/images/logo_banner.png" alt="TAR UMT">
+        @if (in_array($environmentLabel, ['Testing', 'Viva', 'Developing'], true))
+            <span class="top-logo-context">For {{ $environmentLabel }}</span>
+        @endif
     </div>
 
     <div class="nav-items">

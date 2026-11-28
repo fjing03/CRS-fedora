@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'environment_label' => env('CRS_ENVIRONMENT_LABEL'),
+
     /*
     |--------------------------------------------------------------------------
     | Mock Data Fallback (SDD: wire-backend-into-refactored-ui, D10)
