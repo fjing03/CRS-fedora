@@ -247,9 +247,11 @@ final class VenueTimetableTest extends TestCase
         $component->assertViewHas('totalsByWeek', function ($totals): bool {
             // 5425 (user 1) teaches nothing in B006 — ownership cards are 0.
             return count($totals) === 14
-                && $totals[0]['total'] === 120   // 6 days × 20 slots
+                // 6 days × 22 half-hours: the venue day runs 08:00 to 19:00 since the
+                // venue-evening-tail lane (2026-11-14), so a week is 132 rows, not 120.
+                && $totals[0]['total'] === 132
                 && $totals[0]['occupied'] === 48
-                && $totals[0]['available'] === 72
+                && $totals[0]['available'] === 84
                 && $totals[0]['myClasses'] === 0
                 && $totals[0]['myHours'] === '0';
         });
@@ -497,7 +499,7 @@ final class VenueTimetableTest extends TestCase
         });
 
         $component->assertViewHas('totalsByWeek', function ($totals) use ($expectedAvailable): bool {
-            return $totals[7]['total'] === 120
+            return $totals[7]['total'] === 132   // 6 days × 22 half-hours (venue-evening-tail)
                 && $totals[7]['myClasses'] === 1
                 && $totals[7]['myHours'] === '0.5'
                 && $totals[7]['available'] === $expectedAvailable;
