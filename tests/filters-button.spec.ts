@@ -223,7 +223,7 @@ async function expectedFor(page: Page, filters: ExpectFilters = {}): Promise<Exp
         .filter((r: Row) => !(hide && r.status === 'Completed'));
     } else {
       /* renderUpcoming(): a row is a class OCCURRENCE (0-based `r.week`, 1-based
-         `r.req.week`, 1-based select values) and this page has no status filter */
+         `r.req.week`, 1-based select values) with the student status keys. */
       const hide = checked('hideCompleted');
       const all = md.replacementHistory || [];
       mapped = all
@@ -241,7 +241,6 @@ async function expectedFor(page: Page, filters: ExpectFilters = {}): Promise<Exp
     }
 
     const statusPass = (r: Row) => {
-      if (kind === 'cr') return true;          /* R4: no status filter on this page */
       if (status === 'all') return true;
       if (kind === 'mr') return status === 'none' ? r.status === 'none' : r.status === status;
       return r.status === status;
@@ -572,7 +571,8 @@ test.describe('T18 — the door and the frame', () => {
           const base = await expectedFor(page);                 /* status all, the page's own exclusion */
           let chosen: { value: string; label: string } | null = null;
           let expectedIds: string[] = [];
-          for (const option of statusOptions.filter((o) => o.value !== 'all')) {
+          // Completed changes the toggle as well; its count has a dedicated receipt.
+          for (const option of statusOptions.filter((o) => o.value !== 'all' && o.value !== 'completed')) {
             const set = await expectedFor(page, { status: option.value });
             if (set.ids.length < base.total) {
               chosen = option;

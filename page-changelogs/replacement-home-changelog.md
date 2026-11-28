@@ -1,3 +1,7 @@
+## 2026-11-27 — choosing Completed shows completed requests
+
+Choosing Completed in the Status filter turns off Hide Completed. Turning hiding back on while Completed is selected clears that status filter. The opening order and the default of hiding completed requests stay the same.
+
 ## 2026-11-26 — the list opens in the order you actually work in
 
 My Replacements now opens with **Pending** requests first, then **Rejected**, then **Need to Arrange**, then **Approved**, then **Completed** (still hidden by default). Inside Pending and Approved the soonest **requested** slot leads; inside Rejected and Need to Arrange the soonest **original** slot leads. The arrow starts on **Request Status**, and the Status filter lists the same order.

@@ -1,0 +1,21 @@
+# Request Status and Hide Completed on the three replacement lists
+
+Status: applied and verified; independent read-only proposal review PASS. The user approved the student filter and confirmed both staff pages should get the same Completed behavior.
+
+## Decisions
+
+- Add **Request Status** to the existing Class Replacements Filters panel, beside Hide Completed in the existing staff-style filter row, above both weeks: **All Statuses**, **Awaiting Arrangement**, **Pending**, **Approved**, **Completed**. Use the four existing student payload keys (`none`, `pending`, `approved`, `completed`); rejected/withdrawn stay represented exactly as today. No new data leaves the server. No sort change.
+- On Class Replacements, My Replacements and Request Approval, choosing **Completed** turns off **Hide Completed**; turning **Hide Completed** back on when **Completed** is selected switches the dropdown to All. Leaving or clearing **Completed** alone does not silently re-enable the switch. For any other status the switch is independent. Reset/Clear all and each page's first-visit defaults stay unchanged (student and My Replacements: All; PL: Pending; hide is on by default on all three).
+- Student status joins both week filters with AND and counts the same visible records for desktop, phone, summary and result count. Give it a removable **Status:** chip, clear through Clear all and persist with the student's other filters. A missing/stale student status restores to All. When a student follows a notice to a row hidden by a saved status, clear just that conflicting status and preserve the existing week/Completed notification behavior.
+
+## Implementation and acceptance
+
+1. Reuse the existing select, toggle, filter panel and chip styles. On narrow student phones, allow the toggle label to wrap before the select clips its longest option. No new dependencies. Add a shared method on `FiltersPanel` in `ui-common.js` to reconcile the two controls (case-insensitive `completed`, `all` exists on all three pages). A status change or restore wins in favor of explicit Completed; a toggle change wins in favor of hiding. Do not dispatch duplicate change events. Pages own save/render and reset to page 1 where paginated. Request Approval must update its `hideCompleted` JS mirror as well as the checkbox on change and restore.
+2. Make the student filter live in rendering, save/restore, chip removal, Clear all and bell arrivals. Keep the student filter panel without Reset and the page read-only. Existing student table/card views and render counts derive from the single filtered list. Share the existing status-chip shape and remove action across the three panels; chip removal runs the page's status-change path exactly once. Amend inaccurate guide lines and each page's changelog; do not touch frozen prototypes.
+3. Add read-only real-browser tests for each page's Completed selection, persisted restore of a contradictory old value, chip state, and the opposite switch action. Use browser-only payload clones to prove student status + both weeks, counts, chip removal, Clear all, and a notification landing. Update existing `filters-button.spec.ts` expected-data helper which currently says student has no status filter. Keep Completed out of that receipt's pre-change count witness, since it changes the switch as well; cover Completed in the dedicated receipt instead. Run only read-only receipts. Nothing in `CRS-demo` and no database fixtures or booking/approval writes.
+
+## Verification
+
+- Five dedicated Playwright cases passed: Completed/Hide Completed on each page, plus student status and week intersection, card/row counts, chip removal, Clear all, stale saved status and notification reveal on desktop and touch. They use browser-only clones.
+- Ten selected filter and My Replacements ordering regression cases passed, including the read-only Livewire refresh canary. The five dedicated cases also passed after the narrow-phone label fit adjustment.
+- At 320×568 touch, the actual select is 48px tall, its longest label fits, and the opener does not cover the panel title. Also inspected at 390 touch and 1440 desktop (`/tmp/crs-status-completed-screens/`). JS syntax, Pint, PHPStan and whitespace checks passed. No service/data changes or `CRS-demo` sync.

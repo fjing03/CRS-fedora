@@ -7,7 +7,7 @@
     <h4>Why a class may still be awaiting arrangement</h4>
     <p><strong>Awaiting Arrangement</strong> does not always mean no request was ever made. A proposal that was withdrawn or rejected can also leave the class without an active request. If there is no active proposal, there is no new time to attend yet.</p>
     <p>This page is read-only. Your lecturer proposes the replacement; the Programme Leader decides.</p>
-    <h4>Use the two week filters together</h4>
+    <h4>Filter by status or week</h4>
     <table>
         <thead>
             <tr>
@@ -16,6 +16,10 @@
             </tr>
         </thead>
         <tbody>
+            <tr>
+                <td><strong>Request Status</strong></td>
+                <td>The status shown on the class, including Awaiting Arrangement when there is no active request.</td>
+            </tr>
             <tr>
                 <td><strong>Original Slot Week</strong></td>
                 <td>The week the class was originally meant to run.</td>
@@ -26,10 +30,10 @@
             </tr>
         </tbody>
     </table>
-    <p>If both are set, the class must match both. If you cannot find an entry, remove individual filter chips or choose <strong>Clear all</strong>. Check <strong>Hide COMPLETED</strong> when looking for a past replacement.</p>
+    <p>A class must match every filter you set. If you cannot find an entry, remove its filter chip or choose <strong>Clear all</strong>.</p>
     <h4>Read the summary and open the timetable</h4>
     <p>The summary counts reflect the list after filtering. <strong>Hours Awaiting Arrangement</strong> is the length of classes still without an active replacement request, not the time left to arrange them.</p>
     <p><strong>Original</strong> is when the class was meant to run. <strong>Requested</strong> shows the proposed date, time and venue, if there is a proposal.</p>
-    <p><strong>Completed</strong> means the approved replacement date has passed. Turn off <strong>Hide COMPLETED</strong> to find it.</p>
+    <p><strong>Completed</strong> means the approved replacement date has passed. Choosing <strong>Completed</strong> under <strong>Request Status</strong> turns off <strong>Hide COMPLETED</strong>.</p>
     <p><strong>Go to My Timetable</strong> is available for approved and completed replacements. For a pending proposal, check <strong>Requested</strong> in the details instead; there is no confirmed replacement to jump to yet.</p>
 @endif

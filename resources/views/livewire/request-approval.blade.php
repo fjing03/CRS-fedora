@@ -598,10 +598,16 @@
                         origWeekSel.value = state.origWeekFilter;
                     }
                 }
-                if (state.statusFilter) document.getElementById('statusFilter').value = state.statusFilter;
+                const status = document.getElementById('statusFilter');
+                if (Array.from(status.options).some(option => option.value === state.statusFilter)) {
+                    status.value = state.statusFilter;
+                }
                 if (state.rpp) { rpp = state.rpp; document.getElementById('rowsPerPage').value = state.rpp; }
                 if (state.sortField) { sortState.field = state.sortField; sortState.dir = state.sortDir || 'asc'; }
-                if (state.hideCompleted !== undefined) { hideCompleted = state.hideCompleted; document.getElementById('hideCompletedToggle').checked = hideCompleted; }
+                if (typeof state.hideCompleted === 'boolean') {
+                    document.getElementById('hideCompletedToggle').checked = state.hideCompleted;
+                }
+                hideCompleted = FiltersPanel.syncCompletedStatus('hideCompletedToggle', 'status');
                 return true;
             } catch (e) { return false; }
         }
@@ -673,10 +679,9 @@
         }
 
         function toggleHideCompleted() {
-            hideCompleted = document.getElementById('hideCompletedToggle').checked;
+            hideCompleted = FiltersPanel.syncCompletedStatus('hideCompletedToggle', 'hide');
             currentPage = 1;
             renderTable();
-            updateSummary();
             saveFilters();
         }
 
@@ -940,15 +945,13 @@
         function renderFilterChips() {
             const container = document.getElementById('filterChips');
             const chips = [];
-            const status = document.getElementById('statusFilter').value;
+            const statusChip = FiltersPanel.statusChip();
+            if (statusChip) chips.push(statusChip);
             const search = document.getElementById('searchInput').value.trim();
             /* 2026-11-11: an unselected week box is NOT a week (weekFilterValue) */
             const week = weekFilterValue('weekFilter');
             const origWeek = weekFilterValue('weekFilterOriginal');
 
-            if (status !== 'all') {
-                chips.push('<span class="filter-chip">Status: ' + status + '<button class="filter-chip-remove" onclick="document.getElementById(\'statusFilter\').value=\'all\';renderTable()" data-tip="Remove">&times;</button></span>');
-            }
             /* The ADDED original week (design §4.4): inserted BEFORE the requested
                one so the chips follow the panel's field order — Status · Original ·
                Requested · Search · exclusion · Clear all. */
@@ -1643,6 +1646,7 @@
                 saveFilters();
             });
             document.getElementById('statusFilter').addEventListener('change', function() {
+                hideCompleted = FiltersPanel.syncCompletedStatus('hideCompletedToggle', 'status');
                 rebuildTable({ render: renderTable });
                 saveFilters();
             });

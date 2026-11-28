@@ -1,3 +1,7 @@
+## 2026-11-27 — filter by Request Status
+
+The Filters panel can now show only Awaiting Arrangement, Pending, Approved or Completed classes. The status works with both week filters, has its own removable chip and is remembered when you return. Choosing Completed turns off Hide Completed. Turning hiding back on while Completed is selected returns the status to All Statuses.
+
 ## 2026-11-19 — clearer countdown text in dark mode
 
 Overdue and longer Working Days Left countdowns are easier to read in the table, cards and details. The wording and working-day calculation are unchanged.

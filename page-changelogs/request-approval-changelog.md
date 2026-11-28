@@ -1,3 +1,7 @@
+## 2026-11-27 — choosing Completed shows completed requests
+
+Choosing Completed in the Status filter turns off Hide Completed. Turning hiding back on while Completed is selected clears that status filter. The queue still opens on Pending by default.
+
 ## 2026-11-19 — Original and Requested Slot columns match
 
 The two schedule columns now share a width. Time ranges stay on one line, and a long Pending countdown can wrap without widening only the Requested Slot column. The existing table, scroll controls and phone cards stay in place.

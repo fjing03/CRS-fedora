@@ -7,7 +7,7 @@
     <p>Choose <strong>Approve</strong> (note optional) or <strong>Reject</strong> (reason required). Review the confirmation carefully: neither decision can be undone.</p>
 @elseif($guideTab === 'reference')
     <h4>Queue, filters and request details</h4>
-    <p><strong>Reset</strong> returns to the default queue: <strong>Pending</strong>, oldest submission first, with completed requests hidden. <strong>Clear all</strong> removes the filters instead. If you’re looking for a past decision, choose the relevant <strong>Status</strong> and check <strong>Hide COMPLETED</strong>.</p>
+    <p><strong>Reset</strong> returns to the default queue: <strong>Pending</strong>, oldest submission first, with completed requests hidden. <strong>Clear all</strong> removes the filters instead. Choosing <strong>Completed</strong> under <strong>Status</strong> turns off <strong>Hide COMPLETED</strong>.</p>
     <p>Search by course code, course name or proposer. Use <strong>Requested Slot Week</strong> for when the lecturer wants the class to run, or <strong>Original Slot Week</strong> for when it was meant to run.</p>
     <p>The details tabs answer different questions:</p>
     <table>

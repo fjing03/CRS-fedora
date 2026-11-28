@@ -35,7 +35,7 @@
             </tr>
             <tr>
                 <td><strong>Completed</strong></td>
-                <td>The approved replacement date has passed. Turn off <strong>Hide COMPLETED</strong> to find these entries.</td>
+                <td>The approved replacement date has passed. Choosing <strong>Completed</strong> under <strong>Status</strong> turns off <strong>Hide COMPLETED</strong>.</td>
             </tr>
         </tbody>
     </table>

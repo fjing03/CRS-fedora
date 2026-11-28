@@ -34,6 +34,11 @@
                (page-scoped override of the shared space-between distribution) ─── */
         .toolbar { justify-content: flex-start; }
 
+        @media (max-width: 359px) {
+            /* Let Hide Completed wrap before the native select clips its longest option. */
+            #filtersPanelBody .filter-line { grid-template-columns: minmax(0, 1fr) min-content; }
+        }
+
         .upcoming-card {
             background: var(--color-surface);
             border: 1px solid var(--color-outline);
@@ -189,7 +194,7 @@
             'guideContentView' => 'partials.guides.replacement-history',
         ])
 
-        <!-- ─── Toolbar: week navigation + the staff's COMPLETED toggle ───
+        <!-- ─── Toolbar: request status, week navigation and the completed toggle ───
              2026-11-09 (user): this is My Replacements' control, same words, same
              default (ON = completed requests are excluded from the list). A
              replacement counts as COMPLETED once its requested DATE has passed,
@@ -200,13 +205,25 @@
             <span class="filters-toolbar-placeholder" hidden></span>
             <div class="toolbar">
                 <div class="toolbar-left">
-                    <div class="filter-field filter-field--toggle">
-                        <label class="filter-label" for="hideCompleted">Hide COMPLETED</label>
-                        <label class="toggle-wrapper" id="completedToggle" data-tip="ON = completed requests are excluded from the list">
-                            <input type="checkbox" id="hideCompleted" checked>
-                            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                            <span class="toggle-label">Exclude <span class="info-keyword">COMPLETED</span> Status</span>
-                        </label>
+                    <div class="filter-line">
+                        <div class="filter-field">
+                            <label class="filter-label" for="statusFilter">Request Status</label>
+                            <select class="filter-select" id="statusFilter">
+                                <option value="all">All Statuses</option>
+                                <option value="none">Awaiting Arrangement</option>
+                                <option value="pending">Pending</option>
+                                <option value="approved">Approved</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                        </div>
+                        <div class="filter-field filter-field--toggle">
+                            <label class="filter-label" for="hideCompleted">Hide COMPLETED</label>
+                            <label class="toggle-wrapper" id="completedToggle" data-tip="ON = completed requests are excluded from the list">
+                                <input type="checkbox" id="hideCompleted" checked>
+                                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                                <span class="toggle-label">Exclude <span class="info-keyword">COMPLETED</span> Status</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="filter-field">
                         <label class="filter-label" for="weekFilter">Original slot week</label>
@@ -239,7 +256,7 @@
         <div id="upcomingList" class="upcoming-list"></div>
 
         <!-- ─── Empty state (shown by JS when the filtered list is empty; above the summary) ─── -->
-        @include('partials.ui-empty-state', ['title' => 'No conflicted classes to show', 'text' => 'Nothing matches this view for '.($cohortLabel ?? 'your cohort').'. Try another week, or switch Exclude COMPLETED Status off.']) {{-- BRIDGE PATCH: cohort is per-user data --}}
+        @include('partials.ui-empty-state', ['title' => 'No conflicted classes to show', 'text' => 'Nothing matches this view for '.($cohortLabel ?? 'your cohort').'. Try changing or clearing your filters.']) {{-- BRIDGE PATCH: cohort is per-user data --}}
 
         <!-- ─── Summary strip: Awaiting Arrangement / Class Hours / Pending / Approved / Completed ───
              Hidden when the view is empty (JS calls syncSummarySection).
@@ -354,6 +371,7 @@
         function saveView() {
             try {
                 localStorage.setItem(VIEW_KEY, JSON.stringify({
+                    status: document.getElementById('statusFilter').value,
                     week: document.getElementById('weekFilter').value,
                     /* the ADDED requested week (design §4.3) — read through the shared
                        reader, so an unselected box saves 'all' instead of '' */
@@ -441,7 +459,7 @@
         /* ── R-2 (round-3): sortable columns — shared makeSortableHeader house
            pattern (cf. request-approval / my-request-history). Null field =
            the natural chronological order below; sort state is session-only
-           (the VIEW_KEY persists week/past filters, not the sort). ── */
+           (the VIEW_KEY persists filters, not the sort). ── */
         /* 2026-11-09 (user brief "Student Side UI Update", six rulings on this
            list): the student table now mirrors the staff one —
              COURSE · LECTURER · ORIGINAL SLOT · CONFLICT REASON · REQUESTED SLOT ·
@@ -501,14 +519,14 @@
             });
         }
 
-        /* ── The chip bar (2026-11-09): the student page had none. It names the
-              filters this page owns, in the same voice as the staff page's bar
-              (both slot weeks and the exclusion), and each chip removes its
-              own filter. ── */
+        /* Each chip removes only its own filter. */
         function renderChips() {
             const container = document.getElementById('filterChips');
             if (!container) return;
             const chips = [];
+            const statusChip = FiltersPanel.statusChip();
+            if (statusChip) chips.push(statusChip);
+
             const sel = document.getElementById('weekFilter');
             /* 2026-11-11: an unselected box is NOT a week (weekFilterValue) and the
                label comes from the shared labeller, so it can never print blank */
@@ -540,6 +558,7 @@
            Exported on window at the bottom because this page's whole script runs
            inside a DOMContentLoaded closure (see the WRAP note above). */
         function clearAllFilters() {
+            document.getElementById('statusFilter').value = 'all';
             const sel = document.getElementById('weekFilter');
             if (sel && sel.value !== 'all') {
                 sel.value = 'all';
@@ -618,13 +637,15 @@
                the badge prints it — an approved request whose requested DATE has
                passed. The filter and the badge therefore can never disagree. */
             const hideCompleted = document.getElementById('hideCompleted').checked;
+            const status = document.getElementById('statusFilter').value;
 
             // AD-5: MockData is read-only — slice() before filtering.
             // 2026-11-09: a row is a CLASS OCCURRENCE, so the week filter reads the
             // occurrence's own week (r.week), and only a derived `completed` row is
             // hidden — an unarranged class is never "past" (R4).
             const visible = MockData.replacementHistory.slice()
-                .filter(r => (all || r.week === w0)
+                .filter(r => (status === 'all' || r.status === status)
+                    && (all || r.week === w0)
                     && (req === 'all' || (r.req && Number(r.req.week) === wReq))
                     && !(hideCompleted && r.status === 'completed'));
 
@@ -908,18 +929,28 @@
                         ? String(savedReq)
                         : 'all';
                 }
-                /* the staff control replaces this page's old "Show past": the two
-                   are inverses, so a saved showPast:true means "do not exclude". */
+                const status = document.getElementById('statusFilter');
+                if (Array.from(status.options).some(option => option.value === saved.status)) {
+                    status.value = saved.status;
+                }
+                /* A legacy showPast:true means "do not exclude". */
                 if (saved.excludeCompleted === false || saved.showPast === true) {
                     document.getElementById('hideCompleted').checked = false;
                 }
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'status');
             })();
             updateWeekArrowState();
             /* the restored requested week must reach its OWN ‹ › pair too (design §4.3:
                with an id only that select's .week-nav is touched) */
             updateWeekArrowState('weekFilterRequested');
 
+            document.getElementById('statusFilter').addEventListener('change', function() {
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'status');
+                saveView();
+                renderUpcoming();
+            });
             document.getElementById('hideCompleted').addEventListener('change', function() {
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'hide');
                 saveView();
                 renderUpcoming();
             });
@@ -992,7 +1023,7 @@
                  r<request_id>            → the row whose request that is
                  o<session_id>+notif-w    → the class occurrence (row id is
                                             `<sessionId>:<week>`, the week 1-based)
-               A row hidden by the saved week filter or by Exclude COMPLETED Status
+               A row hidden by the saved status, week or completed filters
                is REVEALED first — the staff page's jumpToMyRow does the same — so
                the shared highlighter (ui-common, 150 ms) always has something to
                flash. Read SYNCHRONOUSLY, and read `notif-w` BEFORE anything strips
@@ -1014,6 +1045,11 @@
                 }
                 if (!row) return;                    /* the shared arm skips silently */
                 let changed = false;
+                const status = document.getElementById('statusFilter');
+                if (status.value !== 'all' && status.value !== row.status) {
+                    status.value = 'all';
+                    changed = true;
+                }
                 const sel = document.getElementById('weekFilter');
                 if (sel && weekFilterValue('weekFilter') !== 'all' && Number(sel.value) !== row.week + 1) {
                     sel.value = String(row.week + 1);

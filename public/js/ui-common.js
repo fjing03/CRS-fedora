@@ -2873,6 +2873,13 @@ var FiltersPanel = {
         if (this._button) {
             this._button.addEventListener('click', function () { self.open(); });
         }
+        document.getElementById('filterChips')?.addEventListener('click', function (event) {
+            if (!event.target.closest('[data-remove="statusFilter"]')) return;
+            var status = document.getElementById('statusFilter');
+            if (!status) return;
+            status.value = 'all';
+            status.dispatchEvent(new Event('change', { bubbles: true }));
+        });
         if (this._overlay) {
             this._overlay.addEventListener('click', function (e) {
                 if (e.target === self._overlay) self.close();
@@ -2894,6 +2901,26 @@ var FiltersPanel = {
         document.body.classList.remove('filters-panel-open');
 
         document.documentElement.classList.add('filters-ready');
+    },
+
+    statusChip: function () {
+        var status = document.getElementById('statusFilter');
+        if (!status?.value || status.value === 'all') return '';
+        return '<span class="filter-chip">Status: ' + escHtml(status.selectedOptions[0].textContent)
+            + '<button type="button" class="filter-chip-remove" data-tip="Remove" data-remove="statusFilter"'
+            + ' aria-label="Remove status filter">&times;</button></span>';
+    },
+
+    /* The control the user just changed wins. On restore, honour the saved
+       Completed selection over the older, contradictory exclusion. */
+    syncCompletedStatus: function (hideId, source) {
+        var status = document.getElementById('statusFilter');
+        var hide = document.getElementById(hideId);
+        if (hide.checked && status.value.toLowerCase() === 'completed') {
+            if (source === 'hide') status.value = 'all';
+            else hide.checked = false;
+        }
+        return hide.checked;
     },
 
     _body: function () { return document.getElementById('filtersPanelBody'); },

@@ -697,7 +697,10 @@
                    it AND match no row. Those rows display as Need to Arrange, so
                    that is where the old choice now lands. */
                 if (f.status === 'cancelled') f.status = 'none';
-                if (f.status) document.getElementById('statusFilter').value = f.status;
+                var status = document.getElementById('statusFilter');
+                if (Array.from(status.options).some(function (o) { return o.value === f.status; })) {
+                    status.value = f.status;
+                }
                 if (f.search) document.getElementById('searchInput').value = f.search;
                 if (f.week) document.getElementById('weekFilter').value = f.week;
                 /* The requested week is a later field: a saved view that predates
@@ -709,6 +712,7 @@
                     reqWeekSel.value = f.requestedWeek;
                 }
                 if (typeof f.excludeCompleted === 'boolean') document.getElementById('hideCompleted').checked = f.excludeCompleted;
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'status');
             } catch (e) {}
         }
 
@@ -725,16 +729,13 @@
             var container = document.getElementById('filterChips');
             if (!container) return;
             var chips = [];
-            var status = document.getElementById('statusFilter').value;
+            var statusChip = FiltersPanel.statusChip();
+            if (statusChip) chips.push(statusChip);
             var search = document.getElementById('searchInput').value.trim();
             /* 2026-11-11: an unselected week box is NOT a week (see weekFilterValue) */
             var week = weekFilterValue('weekFilter');
             var excludeCompleted = document.getElementById('hideCompleted').checked;
 
-            if (status !== 'all') {
-                var statusLabel = document.getElementById('statusFilter').selectedOptions[0].textContent;
-                chips.push('<span class="filter-chip">Status: ' + statusLabel + '<button class="filter-chip-remove" onclick="document.getElementById(\'statusFilter\').value=\'all\';pageState.currentPage=1;saveFilters();buildTable()" data-tip="Remove">&times;</button></span>');
-            }
             if (week !== 'all') {
                 var weekLabel = weekFilterLabel('weekFilter') || week;
                 chips.push('<span class="filter-chip">Original Slot Week: ' + weekLabel + '<button class="filter-chip-remove" onclick="document.getElementById(\'weekFilter\').value=\'all\';pageState.currentPage=1;saveFilters();buildTable()" data-tip="Remove">&times;</button></span>');
@@ -1636,6 +1637,7 @@
                 rebuildTable({ render: buildTable });
             });
             document.getElementById('statusFilter').addEventListener('change', function () {
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'status');
                 saveFilters();
                 rebuildTable({ render: buildTable });
             });
@@ -1650,6 +1652,7 @@
                 } });
             });
             document.getElementById('hideCompleted').addEventListener('change', function () {
+                FiltersPanel.syncCompletedStatus('hideCompleted', 'hide');
                 saveFilters();
                 pageState.currentPage = 1;
                 buildTable();
