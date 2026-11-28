@@ -189,7 +189,7 @@ follow-up — survey data has the longest lead time of anything on this list.
 - [x] Notification batch-hide + hidden shelf shipped (`467357b`, `f5cc56d`, `fc81dd3`, `405b4a3`)
 - [x] Summary cards (My Subjects + confirmed/pending split) shipped (`e1429b1` + receipts)
 - [x] Lead-time banner shipped (`3a407e4`)
-- [x] FR 2.17 added to `FR&NFR copy.md` (49 FRs) — **report update still open (H5)**
+- [x] FR 2.17 added to `FR&NFR copy.md` (now 61 FRs / 27 NFRs, `v2026-11-21`) — **H5 closed 2026-11-21**: the FYP1 report Chapter 3 is synced (Tables 3.5/3.6 match the copy) and `CodingMAIN.md` §7 is mirrored
 - [x] opcode/stale-serve trap documented + `scripts/dev-serve.sh`
 - [x] **Notification timestamp fix A + B1** (`67413e3`): `App\Support\LocalTime` is the one
       user-facing clock; panel + mapper convert through it. B2 moot, C dropped by agreement — 2026-11-03
