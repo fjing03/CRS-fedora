@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard</title>
+    @include('partials.ui-page-loader-styles')
 </head>
 <body style="font-family: sans-serif; padding: 2rem;">
+    @include('partials.ui-page-loader')
     @php
         $user = Auth::user();
         $name = $user->displayName();
