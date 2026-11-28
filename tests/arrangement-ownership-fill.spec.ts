@@ -9,8 +9,8 @@ const cases = [
   { hour: 3, label: 'Your Pending', own: true },
   { hour: 4, label: 'Other Pending', own: false },
   { hour: 5, label: 'Your Conflict', own: true },
-  { hour: 6, label: 'Cohorts Conflict', own: false },
-  { hour: 7, label: 'Your & Cohorts Conflict', own: true },
+  { hour: 6, label: 'Student Conflict', own: false },
+  { hour: 7, label: 'Your Class + Student Conflict', own: true },
 ];
 
 type BusyRow = [number, number, number, string, string | null, boolean, string[]];
@@ -27,17 +27,19 @@ async function openGrid(page: Page, theme: string) {
     const app = window as unknown as {
       buildTimetable(): void;
       MockData: {
+        courses: { sessions: Record<string, { cohorts: string[] }> }[];
         busyByWeek: Record<string, Record<number, BusyRow[]>>;
         venueSlots: Record<number, Record<string, number[][]>>;
       };
     };
-    const { busyByWeek, venueSlots } = app.MockData;
+    const { busyByWeek, venueSlots, courses } = app.MockData;
+    const cohort = courses.find((course) => course.sessions['1'])!.sessions['1'].cohorts[0];
     busyByWeek['1'][week] = [
       ...busyByWeek['1'][week].filter((row) => row[0] !== day || row[2] <= 3 || row[1] >= 8),
       [day, 3, 4, '', 'pending', true, ['own']],
       [day, 4, 5, '', 'pending', false, ['cohort']],
       [day, 5, 6, '', null, true, ['own']],
-      [day, 6, 7, '', null, false, ['cohort']],
+      [day, 6, 7, `Test room · Test class\nTest lecturer\n${cohort}`, null, false, ['cohort']],
       [day, 7, 8, '', null, true, ['own', 'cohort']],
     ];
     venueSlots[week] = Object.fromEntries(Object.entries(venueSlots[week]).map(([venue, slots]) =>
@@ -90,19 +92,45 @@ function expectOwnerFills(samples: Awaited<ReturnType<typeof paint>>[]) {
   expect(samples[4].fill, 'a conflict also involving your cohorts still reads as yours').toBe(samples[2].fill);
 }
 
+const legendLabels = [
+  'Available', 'Your Current Selection', 'Your Conflict', 'Your Pending Request',
+  'Student or Venue Conflict', 'Other Staff Pending',
+];
+const ownedTips = [
+  'You already have a class at this time. You can’t book this slot.',
+  'One of your replacement requests is waiting for approval in this slot. You can’t book it.',
+];
+
+async function expectLegendFills(items: Locator, swatchSelector: string, samples: Awaited<ReturnType<typeof paint>>[]) {
+  for (const [item, sample] of [[2, 2], [3, 0], [4, 3], [5, 1]]) {
+    const { fill, border } = await paint(items.nth(item).locator(swatchSelector));
+    expect(fill).toBe(samples[sample].fill);
+    expect(border).toBe('0px');
+  }
+}
+
 for (const theme of ['light', 'dark']) {
   test(`owned grid cells keep their stronger fill and exact hover labels in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await openGrid(page, theme);
     const cells = cases.map(({ hour }) =>
       page.locator(`#tableBody td[data-day="${day}"][data-hour="${hour}"] .cell-content`));
     const rest = await Promise.all(cells.map(paint));
     expectOwnerFills(rest);
     expect(rest.every(({ border }) => border === '0px')).toBe(true);
+    await expect(cells[3]).toHaveAttribute('data-tip', /Student Conflict/);
 
     const legend = page.locator('.legend-bar .legend-item');
-    await expect(legend).toHaveCount(4);
-    expect((await paint(legend.nth(2).locator('.legend-swatch'))).fill).toBe(rest[1].fill);
-    expect((await paint(legend.nth(3).locator('.legend-swatch'))).fill).toBe(rest[3].fill);
+    await expect(legend).toHaveText(legendLabels);
+    await expectLegendFills(legend, '.legend-swatch', rest);
+    const legendTops = () => legend.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+    expect(new Set(await legendTops()).size).toBe(1);
+    for (const [index, tip] of ownedTips.entries()) {
+      await legend.nth(index + 2).hover();
+      await expect(page.locator('.data-tip-tooltip')).toHaveText(tip);
+      await expect(page.locator('.data-tip-tooltip')).toBeVisible();
+    }
+    await expect(legend.nth(5)).toHaveAttribute('data-tip', /students’ timetable.*holding the selected venue/);
 
     for (const [i, { label, own }] of cases.entries()) {
       await cells[i].hover();
@@ -115,10 +143,13 @@ for (const theme of ['light', 'dark']) {
         expect(hovered.contrast).toBeGreaterThanOrEqual(4.5);
       }
     }
+    await page.setViewportSize({ width: 800, height: 900 });
+    expect(new Set(await legendTops()).size).toBeGreaterThan(1);
+    expect(await page.locator('.legend-items').evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
   });
 
   test.describe(`touch day view in ${theme}`, () => {
-    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
 
     test('owns the same fills and shows the reason without hover', async ({ page }) => {
       await openGrid(page, theme);
@@ -133,6 +164,24 @@ for (const theme of ['light', 'dark']) {
       for (const [i, { own }] of cases.entries()) {
         if (own) expect(rest[i].contrast).toBeGreaterThanOrEqual(4.5);
       }
+
+      const opener = page.locator('[data-arrangement-mobile-legend]');
+      const sheet = page.locator('#arrangementMobileInfo');
+      const list = sheet.locator('.arrangement-mobile-info-legend');
+      const items = list.locator('li');
+      await opener.tap();
+      await expect(items.locator('strong')).toHaveText(legendLabels);
+      await expectLegendFills(items, '.arrangement-mobile-info-swatch', rest);
+      await expect(items.nth(2).locator('p')).toHaveText(ownedTips[0]);
+      await expect(items.nth(3).locator('p')).toHaveText(ownedTips[1]);
+      const lastDescription = items.last().locator('p');
+      await lastDescription.scrollIntoViewIfNeeded();
+      await expect(lastDescription).toBeInViewport();
+      await expect(lastDescription).toContainText('holding the selected venue');
+      expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await sheet.getByRole('button', { name: 'Close timetable information' }).tap();
+      await opener.tap();
+      await expect(items.locator('strong')).toHaveText(legendLabels);
     });
   });
 }

@@ -490,9 +490,9 @@ const ALLOWED_LABELS = [
   'Your Pending',
   'Other Pending',
   'Venue Conflict',
-  'Cohorts Conflict',
+  'Student Conflict',
   'Your Conflict',
-  'Your & Cohorts Conflict',
+  'Your Class + Student Conflict',
 ];
 
 async function login(p: Page, staffId: '5425' | '5770'): Promise<void> {
@@ -812,10 +812,10 @@ test.describe('resolver precedence and the legend', () => {
     expect(verdicts.otherPendingGrid).toEqual({ cls: 'cell-reserved', label: 'Other<br>Pending' });
     expect(verdicts.otherPendingEngine).toEqual({ cls: 'cell-reserved', label: 'Other<br>Pending' });
     expect(verdicts.yourConflict).toEqual({ cls: 'cell-occupied cell-occupied--mine', label: 'Your<br>Conflict' });
-    expect(verdicts.cohortsConflict).toEqual({ cls: 'cell-occupied', label: 'Cohorts<br>Conflict' });
+    expect(verdicts.cohortsConflict).toEqual({ cls: 'cell-occupied', label: 'Student<br>Conflict' });
     expect(verdicts.yourAndCohorts, 'a twin keeps BOTH arms').toEqual({
       cls: 'cell-occupied cell-occupied--mine',
-      label: 'Your &amp; Cohorts<br>Conflict',
+      label: 'Your Class +<br>Student Conflict',
     });
     expect(verdicts.venueConflict).toEqual({ cls: 'cell-occupied', label: 'Venue<br>Conflict' });
     expect(verdicts.staleTuple, 'a tuple with no arm keeps the old word').toEqual({ cls: 'cell-occupied', label: 'Occupied' });
@@ -823,18 +823,17 @@ test.describe('resolver precedence and the legend', () => {
     expect(verdicts.labelOfYourConflict).toBe('Your<br>Conflict');
   });
 
-  test('the legend draws the four looks the grid actually paints', async () => {
-    /* 2026-11-11 (user): the ownership ring is gone from both families, so the
-       legend lost the extra rows that only differed by a ring AND the
-       "thick border (3px) = yours" hint line. Four rows, every swatch flat. */
+  test('the legend draws the six looks the grid actually paints', async () => {
     const rows = page.locator('.legend-bar .legend-item');
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(6);
 
     const expected = [
       ['Available', 'cell-available'],
       ['Your Current Selection', 'event-selection'],
-      ['Pending', 'cell-pending'],
-      ['Conflict', 'cell-occupied'],
+      ['Your Conflict', 'arrangement-ownership-conflict'],
+      ['Your Pending Request', 'arrangement-ownership-pending'],
+      ['Student or Venue Conflict', 'cell-occupied'],
+      ['Other Staff Pending', 'cell-reserved'],
     ];
 
     for (let i = 0; i < expected.length; i += 1) {
@@ -853,29 +852,15 @@ test.describe('resolver precedence and the legend', () => {
       expect(border, `row ${i} ("${expected[i][0]}") is borderless`).toBe('0px');
     }
 
-    // tip wording (capitals = emphasis; a data-tip is plain text)
+    // Plain text on all input modes; no directions referring to the old rings.
     const tips = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-tip') ?? ''));
-    expect(tips[0]).toContain('FREE SLOT — CLICK');
-    expect(tips[1]).toContain('SELECTED');
-    expect(tips[2]).toContain('WAITING');
-    /* 2026-11-17 (P2 pointer contract): the gesture verb left the copy. "HOVER the slot"
-       named one input mode where the app runs on three — the action is a hover, a tap or
-       a focus depending on the device, so the tips now say OPEN, which is true on all of
-       them. Asserted for the same reason the old HOVER was: the sentence must name a way
-       to actually see the reason. */
-    expect(tips[2]).toContain('OPEN');
-    expect(tips[2]).not.toMatch(/HOVER/i);
-    expect(tips[3]).toContain('OPEN');
-    expect(tips[3]).not.toMatch(/HOVER/i);
-    expect(tips[3]).toContain('CANNOT BOOK');
-    expect(tips[3]).toContain('VENUE CONFLICT');
-    expect(tips[3]).toContain('COHORT CONFLICT');
-    /* the border language is gone from BOTH tips — it described a ring the page
-       no longer paints (the exact lie this lane exists to prevent) */
-    expect(tips[2]).not.toContain('thick border');
-    expect(tips[3]).not.toContain('thick border');
-    expect(tips[3]).not.toMatch(/[<>]/, 'a <br> would print literally — the break is a newline');
-    expect(tips[3].split('\n')).toHaveLength(2);
+    expect(tips[0]).toContain('3-working-day window');
+    expect(tips[1]).toContain('you selected');
+    expect(tips[2]).toContain('You already have a class at this time.');
+    expect(tips[3]).toContain('your replacement requests is waiting for approval');
+    expect(tips[4]).toContain('another class, or the venue is already booked');
+    expect(tips[5]).toMatch(/students’ timetable.*holding the selected venue/);
+    expect(tips.join(' ')).not.toMatch(/hover|thick border|[<>]/i);
 
     // the ownership hint line is deleted, not re-worded
     await expect(page.locator('.legend-ownership-hint')).toHaveCount(0);

@@ -1377,19 +1377,21 @@ test.describe('T21c — mobile information sheets, legend and Tip', () => {
     await page.locator('[data-arrangement-mobile-info-close]').click();
   });
 
-  test('Colours & borders opens four real rows, borderless Pending/Conflict and no ownership-border hint', async ({ page }) => {
+  test('Colours & borders shows six entries and no ownership rings', async ({ page }) => {
     await gotoArrangement(page);
     await page.locator('[data-arrangement-mobile-legend]').click();
     await openInfo(page);
     await expect(page.locator('[data-arrangement-mobile-info-heading]')).toHaveText('Colours & borders');
 
     const rows = page.locator('[data-arrangement-mobile-info-body] .arrangement-mobile-info-legend > li');
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(6);
     const expected = [
       ['Available', 'cell-available'],
       ['Your Current Selection', 'event-selection'],
-      ['Pending', 'cell-pending'],
-      ['Conflict', 'cell-occupied'],
+      ['Your Conflict', 'arrangement-ownership-conflict'],
+      ['Your Pending Request', 'arrangement-ownership-pending'],
+      ['Student or Venue Conflict', 'cell-occupied'],
+      ['Other Staff Pending', 'cell-reserved'],
     ];
     for (let index = 0; index < expected.length; index += 1) {
       await expect(rows.nth(index)).toContainText(expected[index][0]);
@@ -1399,7 +1401,7 @@ test.describe('T21c — mobile information sheets, legend and Tip', () => {
 
     // Pending and Conflict (and Available) are borderless; only the real blue
     // selection sample keeps its outline.
-    for (const index of [0, 2, 3]) {
+    for (const index of [0, 2, 3, 4, 5]) {
       expect(
         await rows.nth(index).locator('.arrangement-mobile-info-swatch')
           .evaluate((el) => getComputedStyle(el).borderTopWidth),

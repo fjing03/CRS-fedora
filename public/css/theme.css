@@ -3907,7 +3907,7 @@ html.dark .semester-bar select:not(.week-select) {
     --hover-label: 'Occupied';
 }
 /* Base slot-family fills also paint the legend swatches. Arrangement adds
-   stronger fills only to actual owned cells and timeline rows (see below).
+   stronger fills to owned cells, timeline rows and their legend swatches (see below).
    `--mine` never replaces the base class used by the grid counters. */
 .cell-pending {
     background: var(--color-tertiary-container);
@@ -7626,6 +7626,8 @@ body.tt-sheet-open:has(.tt-responsive) {
         --tt-own-pending-fill: color-mix(in srgb, var(--color-tertiary) 95%, var(--color-surface));
         --tt-own-conflict-fill: color-mix(in srgb, var(--color-error) 60%, var(--color-surface));
     }
+    .ra-arrangement .arrangement-ownership-pending { background: var(--tt-own-pending-fill); }
+    .ra-arrangement .arrangement-ownership-conflict { background: var(--tt-own-conflict-fill); }
     .ra-arrangement .cell-content.cell-pending,
     .ra-arrangement #arrangementMobile .arrangement-mobile-row.cell-pending {
         background: var(--tt-own-pending-fill);

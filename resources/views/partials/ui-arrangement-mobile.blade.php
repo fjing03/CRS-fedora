@@ -40,6 +40,20 @@
         <div data-arrangement-mobile-submit-host></div>
     </div>
 
+    <template data-arrangement-mobile-legend-content>
+        <ul class="arrangement-mobile-info-legend">
+            @foreach($legendItems as $item)
+                <li>
+                    <span class="arrangement-mobile-info-swatch {{ $item['class'] }}" aria-hidden="true"></span>
+                    <div class="arrangement-mobile-info-legend-text">
+                        <strong>{{ $item['label'] }}</strong>
+                        <p>{{ $item['phoneTip'] ?? $item['tip'] }}</p>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </template>
+
     <dialog id="arrangementMobileInfo" class="arrangement-mobile-info" aria-labelledby="arrangementMobileInfoHeading" data-arrangement-mobile-info>
         <div class="modal-header">
             <h2 id="arrangementMobileInfoHeading" data-arrangement-mobile-info-heading>Timetable information</h2>

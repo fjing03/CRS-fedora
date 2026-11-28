@@ -2792,17 +2792,42 @@
         </script>
         @endonce
 
-        {{-- Four status swatches, no ownership rings. The tips explain the
-             stronger fills on owned grid cells. A data-tip is plain text,
-             so line breaks are \n, never <br>. --}}
-        @include('partials.ui-legend-bar', [
-            'items' => [
-                ['class' => 'cell-available', 'label' => 'Available', 'tip' => 'FREE SLOT — CLICK to select as the replacement (slots inside the 3-working-day window are read-only)'],
-                ['class' => 'event-selection', 'label' => 'Your Current Selection', 'tip' => 'The slot(s) you have SELECTED for the replacement'],
-                ['class' => 'cell-pending', 'label' => 'Pending', 'tip' => "A replacement request for this slot is WAITING for approval. Your requests use a stronger amber.\nOPEN the slot's tooltip for details. You CANNOT BOOK a pending slot."],
-                ['class' => 'cell-occupied', 'label' => 'Conflict', 'tip' => "CANNOT BOOK — the slot is taken by a scheduled class. Conflicts with your classes use a stronger red.\nOPEN the slot's tooltip to see WHY: your own class, a VENUE CONFLICT (another class in this room), or a COHORT CONFLICT (the related cohorts have another class at that time)"],
-            ]
-        ])
+        @php
+            $arrangementLegend = [
+                [
+                    'class' => 'cell-available',
+                    'label' => 'Available',
+                    'tip' => 'Free slot you can select for the replacement. Slots inside the 3-working-day window are read-only.',
+                ],
+                [
+                    'class' => 'event-selection',
+                    'label' => 'Your Current Selection',
+                    'tip' => 'The slot you selected for the replacement.',
+                    'phoneTip' => 'The saved class-length block for the replacement. Tap it to inspect its details or remove it.',
+                ],
+                [
+                    'class' => 'cell-occupied arrangement-ownership-conflict',
+                    'label' => 'Your Conflict',
+                    'tip' => 'You already have a class at this time. You can’t book this slot.',
+                ],
+                [
+                    'class' => 'cell-pending arrangement-ownership-pending',
+                    'label' => 'Your Pending Request',
+                    'tip' => 'One of your replacement requests is waiting for approval in this slot. You can’t book it.',
+                ],
+                [
+                    'class' => 'cell-occupied',
+                    'label' => 'Student or Venue Conflict',
+                    'tip' => 'The students already have another class, or the venue is already booked.',
+                ],
+                [
+                    'class' => 'cell-reserved',
+                    'label' => 'Other Staff Pending',
+                    'tip' => 'Another lecturer’s replacement request is waiting for approval. It either overlaps your students’ timetable or is holding the selected venue for this time. You can’t book this slot.',
+                ],
+            ];
+        @endphp
+        @include('partials.ui-legend-bar', ['items' => $arrangementLegend, 'wrapLegendTips' => true])
 
         {{-- 2026-11-10 (user, "UI Update — Action Area"): Clear ALL is COMMENTED OUT,
              not deleted — it returns with multi-block selection. While it is out of the
@@ -2822,7 +2847,7 @@
              groups and their mobile overrides are gone; the action row above owns the
              Submit button now. --}}
 
-        @include('partials.ui-arrangement-mobile')
+        @include('partials.ui-arrangement-mobile', ['legendItems' => $arrangementLegend])
 
         <dialog class="modal" id="occupiedSlotWarning" role="alertdialog"
                 aria-labelledby="occupiedSlotWarningTitle" aria-describedby="occupiedSlotWarningBody">
@@ -4064,13 +4089,13 @@
             const cohortBlocked = others.some(function (b) { return arms(b).indexOf('cohort') !== -1; });
 
             if (ownBlocked && cohortBlocked) {
-                return { cls: 'cell-occupied cell-occupied--mine', label: 'Your &amp; Cohorts<br>Conflict' };
+                return { cls: 'cell-occupied cell-occupied--mine', label: 'Your Class +<br>Student Conflict' };
             }
             if (ownBlocked) {
                 return { cls: 'cell-occupied cell-occupied--mine', label: 'Your<br>Conflict' };
             }
             if (cohortBlocked) {
-                return { cls: 'cell-occupied', label: 'Cohorts<br>Conflict' };
+                return { cls: 'cell-occupied', label: 'Student<br>Conflict' };
             }
             if (facts.gridStatus === 1) {
                 return { cls: 'cell-occupied', label: 'Venue<br>Conflict' };
@@ -4177,7 +4202,7 @@
                     /* SDD tidy-arrangement-cell-tooltips round 3 (the
                        user's add): EACH block carries a why-subtitle —
                        ['👤 Your conflict', '🏛 Venue conflict',
-                         '👥 Cohorts conflict'] — the three independent
+                         '👥 Student Conflict'] — the three independent
                        checks named (the makeup-busy-vector ruling: the
                        creator's own calendar / the viewed venue / the
                        shared cohorts). Client-side parse: the room line,
@@ -4211,7 +4236,7 @@
                             if (own) tags.push('\u{1F464} Your conflict');
                             if (room && String(room) === String(currentVenue)) tags.push('\u{1F3DB}\u{FE0F} Venue conflict');
                             if (ctxCohorts.length && blockCohorts.some(function (c) { return ctxCohorts.indexOf(c) !== -1; })) {
-                                tags.push('\u{1F465} Cohorts conflict');
+                                tags.push('\u{1F465} Student Conflict');
                             }
                             return tags.join(' · ');
                         };

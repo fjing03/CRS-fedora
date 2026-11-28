@@ -2,6 +2,20 @@
 
 When a slot from Venue Timetable is already occupied, Replacement Arrangement now opens **Slot no longer available** instead of showing the red banner. The warning names the venue, date and time. **Close** sits at the bottom left and leaves the lecturer on the same grid without selecting or booking anything. The other arrival reminders stay inline.
 
+## 2026-11-27 — six entries in the arrangement legend
+
+The desktop legend now shows one row where there’s room, in this order: **Available**, **Your Current Selection**, **Your Conflict**, **Your Pending Request**, **Student or Venue Conflict**, **Other Staff Pending**. It wraps on narrower screens. The separate “Stronger fill” note is gone; the **Your Conflict** and **Your Pending Request** swatches show the existing stronger red and amber beside their labels.
+
+**Your Conflict** says “You already have a class at this time. You can’t book this slot.” **Your Pending Request** says “One of your replacement requests is waiting for approval in this slot. You can’t book it.” **Student or Venue Conflict** says “The students already have another class, or the venue is already booked.” **Other Staff Pending** says “Another lecturer’s replacement request is waiting for approval. It either overlaps your students’ timetable or is holding the selected venue for this time. You can’t book this slot.” The phone’s **Colours & borders** sheet lists the same six entries with visible descriptions. No grid states, colours or booking rules changed.
+
+## 2026-11-27 — use “Student Conflict” on the arrangement page
+
+The grid and phone day view now say **Student Conflict** instead of **Cohorts Conflict**, or **Your Class + Student Conflict** when both apply. The cell tooltip and legend use the same student wording. This is a user-approved copy-only change; the colours, conflict checks and booking rules are unchanged.
+
+## 2026-11-27 — the legend shows which fills are yours
+
+The desktop legend bar and the phone’s **Colours & borders** sheet now show the stronger amber and red next to “Stronger fill = your pending requests or conflicts involving your classes.” The four status swatches keep their existing fills. No booking rules or borders changed.
+
 ## 2026-11-27 — your pending slots and conflicts stand out
 
 Your pending slots use a stronger amber, and conflicts involving your own classes use a stronger red, on the grid and in the phone day view. The grid still says **Your Pending**, **Your Conflict**, or **Your & Cohorts Conflict** on hover. The phone view shows those words on the row.

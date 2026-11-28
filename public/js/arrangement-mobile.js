@@ -214,31 +214,6 @@
         available: 'Available',
         unknown: 'Unavailable',
     };
-    /* Real canonical swatch classes: Available fill, the blue selection block,
-       borderless Pending and borderless Conflict (no ownership ring anywhere). */
-    const LEGEND_ROWS = [
-        {
-            className: 'cell-available',
-            label: 'Available',
-            text: 'Free time you can choose for the replacement.',
-        },
-        {
-            className: 'event-selection',
-            label: 'Your Current Selection',
-            text: 'The saved class-length block for the replacement. Tap it to inspect its details or remove it.',
-        },
-        {
-            className: 'cell-pending',
-            label: 'Pending',
-            text: 'A replacement request is waiting for approval. Your requests use a stronger amber. Tap a Pending time for details.',
-        },
-        {
-            className: 'cell-occupied',
-            label: 'Conflict',
-            text: 'The time is already taken. Conflicts with your classes use a stronger red. Tap a Conflict time for details.',
-        },
-    ];
-
     /* ── T12: always-visible saved-summary bar ──
        One bar summarises ALL saved entries (never only the viewed day/week
        pointer). It reuses the T11 sheet for details/removal and the relocated
@@ -2049,27 +2024,9 @@
         }
 
         function openLegendSheet() {
-            return openInfo('Colours & borders', function (doc) {
-                const list = doc.createElement('ul');
-                list.className = 'arrangement-mobile-info-legend';
-                LEGEND_ROWS.forEach(function (row) {
-                    const item = doc.createElement('li');
-                    const swatch = doc.createElement('span');
-                    swatch.className = 'arrangement-mobile-info-swatch ' + row.className;
-                    swatch.setAttribute('aria-hidden', 'true');
-                    const text = doc.createElement('div');
-                    text.className = 'arrangement-mobile-info-legend-text';
-                    const label = doc.createElement('strong');
-                    label.textContent = row.label;
-                    const para = doc.createElement('p');
-                    para.textContent = row.text;
-                    text.appendChild(label);
-                    text.appendChild(para);
-                    item.appendChild(swatch);
-                    item.appendChild(text);
-                    list.appendChild(item);
-                });
-                return list;
+            return openInfo('Colours & borders', function () {
+                const template = root.querySelector('[data-arrangement-mobile-legend-content]');
+                return template?.content?.cloneNode(true);
             }, []);
         }
 
