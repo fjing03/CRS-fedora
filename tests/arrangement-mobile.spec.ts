@@ -2011,13 +2011,16 @@ test.describe('T22a — mobile change guards, arrival pin and leave guards', () 
     await page.waitForFunction(() => {
       const banner = document.querySelector('#bookingIntent .booking-intent');
       const span = document.querySelector('[data-mobile-row="span"]');
-      return !!banner || !!span;
+      const warning = document.querySelector('#occupiedSlotWarning[open]');
+      return !!banner || !!span || !!warning;
     }, undefined, { timeout: 5_000 }).catch(() => {});
 
     const banner = page.locator('#bookingIntent .booking-intent');
+    const warning = page.locator('#occupiedSlotWarning[open]');
     const bannerCount = await banner.count();
+    const warningCount = await warning.count();
     const spanCount = await page.locator('[data-mobile-row="span"]').count();
-    if (bannerCount === 0 && spanCount === 0) {
+    if (bannerCount === 0 && spanCount === 0 && warningCount === 0) {
       test.info().annotations.push({
         type: 'data-gap',
         description: 'this intent URL produced neither the existing intent banner nor an auto-selection in the seeded data; no mobile rewrite was observed',
@@ -2029,6 +2032,11 @@ test.describe('T22a — mobile change guards, arrival pin and leave guards', () 
       await expect(page.locator('[data-mobile-row="span"]')).toHaveAttribute('data-mobile-day', String(event!.dayOfWeek));
       await expect(page.locator('[data-mobile-row="span"]')).toHaveAttribute('data-mobile-hour', String(expectedHour));
       await expect(page.locator('[data-mobile-row="span"]')).toHaveCount(1);
+    } else if (warningCount) {
+      const displayHour = await page.evaluate((time) => to12h(time), event!.startTime);
+      await expect(warning).toContainText(date);
+      await expect(warning).toContainText(displayHour);
+      await expect(page.locator('[data-mobile-row="span"]')).toHaveCount(0);
     } else {
       await expect(banner.first()).toContainText(date);
       await expect(banner.first()).toContainText(event!.startTime);

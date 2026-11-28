@@ -115,41 +115,36 @@ test('C2: fallback prefill for modal-bypass full-intent URLs (attributed auto-pi
   expect(picked).toBe(4);
   });
 
-test('C2b: the manual arrival banner is KIND-COMPLETE (one voice, the attribution clause)', async ({ page }) => {
+test('C2b: the occupied warning waits for the existing confirmation', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-23T05:00:00Z'));
   await page.goto('/venue-timetable-ui?venue=B110');
   await page.waitForTimeout(500);
-  // venue-intent-banner-kind (2026-10-23, the user's option 2): the own-busy
-  // trap arrival (W8-Tue 11:00 — the proposer teaches 11:00–13:00, constant
-  // every week; receipted in venue-c2-toast-noise) goes manual. The banner is
-  // the ONE voice: it must carry WHICH class the fallback binds and that it
-  // can host the slot. NO floating toast (rejected = redundancy).
-  // notif-ghost-retract-strip (2026-10-30, the user's bug report): the
-  // attribution clause splits BY STATE — this arrival = 'held' with NOTHING
-  // selected, so the NO-CLAIM context line must render (no 'Pre-selected',
-  // no 'the pre-selection stays'); the frozen wording survives for the
-  // 'in-the-way' arrival only (the branch's live-selection precondition).
-  // The strip stays EMPTY (the fallback short-circuit places nothing — the
-  // validated natural zero: nothing was ever saved to the store).
+  // This arrival has a held target while the prefill opens the existing
+  // Change Time Slot confirmation. The warning must wait its turn.
   const dayEntry = await page.evaluate(() => (window as any).weekData[7].days[1]); // W8 Tuesday
   const url = '/replacement-arrangement?venue=B110&date=' + encodeURIComponent(dayEntry.date) + '&time=' + encodeURIComponent('11:00') + '&from=venue-timetable';
   await page.goto(url);
   const subjectVal = await page.locator('#subjectSelector').inputValue();
   expect(subjectVal).toBe('AMCS2093');   // the fallback prefill still binds on the manual path
-  const banner = page.locator('#bookingIntent');
-  await expect(banner).toContainText('Your booked slot', { timeout: 5000 });
-  // notif-ghost-retract-strip amendment (2026-10-30, the user's ruling): the
-  // no-claim context line is GONE — the reason text carries the manual-pick
-  // instruction alone; only the in-the-way arrival still renders a clause.
-  await expect(banner).not.toContainText('Pre-selected');
-  await expect(banner).not.toContainText('the pre-selection stays');
-  await expect(banner).not.toContainText('its sessions fit B110');   // the clause is gone in this arm
-  await expect(page.locator('.sel-summary-card')).toHaveCount(0);   // the strip mirrors the empty store
-  // the third-voice guard: no floating toast on the manual path
-  const toastText = (await page.locator('#toastBar .toast-message').textContent()) || '';
-  expect(toastText).not.toContain('auto-picked');
+  const warning = page.getByRole('alertdialog', { name: 'Slot no longer available' });
+  const existingConfirm = page.locator('#confirmModal');
+  await expect(existingConfirm).toBeVisible();
+  await expect(warning).toBeHidden();
+  const cards = page.locator('.sel-summary-card');
+  await expect(cards).toHaveCount(1);
+  const selection = await cards.innerText();
+  await existingConfirm.getByRole('button', { name: 'No, Keep My Selection' }).click();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('B110');
+  await expect(warning).not.toContainText(/pre-selected|pre-selection stays|sessions fit/i);
+  await expect(page.locator('#bookingIntent')).toBeEmpty();
+  await warning.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(warning).toBeHidden();
+  await expect(cards).toHaveText(selection);
   });
 
-test('B002: the ghost success despawns honestly — the manual banner + the kind clause, no false "pre-selected" cells', async ({ page }) => {
+test('B002: the ghost success retracts and an occupied warning replaces it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T05:00:00Z'));
   await page.goto('/venue-timetable-ui?venue=B002');
   await page.waitForTimeout(500);
   // the USER'S live bug report (2026-10-23): B002 Fri 12:00 — the venue
@@ -168,25 +163,16 @@ test('B002: the ghost success despawns honestly — the manual banner + the kind
   // NO ghost cells: the block despawned against the real grid
   const picked = await page.locator('#tableBody td[data-day="4"] .cell-selected').count();
   expect(picked).toBe(0);
-  // the ghost toast retracted: the REAL occupancy makes the honest banner = ONE voice
-  // notif-ghost-retract-strip (2026-10-30): the retract's tail now re-renders
-  // the strip (updateCounter chains it) — the ghost's summary card DIES with
-  // the store entry, and the banner carries the NO-CLAIM context line (the
-  // frozen clause renders for 'in-the-way' only).
-  const banner = page.locator('#bookingIntent');
-  await expect(banner).toContainText('Your booked slot', { timeout: 5000 });
-  // notif-ghost-retract-strip amendment (2026-10-30, the user's ruling): the
-  // no-claim context line is GONE in the held arm — the reason text alone
-  // speaks; only the in-the-way arrival still renders a clause.
-  await expect(banner).not.toContainText('Pre-selected');
-  await expect(banner).not.toContainText('the pre-selection stays');
-  await expect(banner).not.toContainText('its sessions fit B002');   // the clause is gone in this arm
+  // Only the warning speaks; the retracted selection has no banner, claim or summary card.
+  const warning = page.getByRole('alertdialog', { name: 'Slot no longer available' });
+  await expect(warning).toContainText('B002');
+  await expect(warning).not.toContainText(/pre-selected|pre-selection stays|sessions fit/i);
+  await expect(page.locator('#bookingIntent')).toBeEmpty();
   await expect(page.locator('.sel-summary-card')).toHaveCount(0);   // the strip mirrors the retract (the Bug-2 gate)
   // the ghost toast retracted: the bar HIDES (its stale text stays in the DOM,
   // hidden — assert the bar's visibility, not the text)
   await expect(page.locator('#toastBar')).not.toHaveClass(/visible/, { timeout: 5000 });
-  // the real blocker speaks: the banner names the availability cause
-  await expect(banner).toContainText('no longer available');
+  await expect(warning).toContainText('already occupied');
   });
 
 test('B1: zero-compatible modal message (4363 — L-only lecturer) on lab B009', async ({ browser }) => {

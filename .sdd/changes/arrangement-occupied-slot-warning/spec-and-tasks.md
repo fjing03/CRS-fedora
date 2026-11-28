@@ -1,0 +1,15 @@
+# Replacement Arrangement: occupied-slot warning modal
+
+Status: applied and verified (2026-11-27). Independent read-only review: PASS (`/tmp/crs-occ-warning-review.0fZtnn/review.txt`). The held case must guard both the Arrangement shortcuts and the shared week shortcuts; leave native Escape unconsumed.
+
+The user approved replacing only the red occupied-slot arrival banner with a warning dialog, with a single **Close** button at bottom left. Keep the date, time, and venue, and leave the user on the current arrangement grid.
+
+1. At the settled `intentNeedsManual && intentReason === 'held'` render, clear/do not emit inline markup and open **Slot no longer available**. Body: “The slot at [venue] · [day, date] · [12-hour time] is already occupied. Pick another available slot.” Use text nodes for runtime values (and existing time formatter). Zero-compatible, too-soon, span, type, in-the-way and ready branches stay unchanged, as does precedence when zero-compatible wins.
+2. Reuse `.modal`, `.modal-header`, `.modal-body`, `.modal-icon`, `.modal-footer` and outline button styles from the existing warning design, in a page-local native dialog. No X or second button. It is centred on desktop and a bottom sheet on phones, with Close left-aligned and touch-sized. Browser modal focus/inertness and Escape work; page keyboard shortcuts must not run underneath. Do not stack it over an active Arrangement confirmation. Use a coalesced render after synchronous boot/prefill settles and, if deferred behind the existing confirmation, re-evaluate after that confirmation closes.
+3. Closing by button or Escape acknowledges this booking key using the same session dismissal stamp as the old banner but does not clear the intent or selection store, change venue/week, or book anything. Re-renders while open do not duplicate it, and refresh in the same tab does not reopen the acknowledged slot. Stale render/other reasons must not open a warning for a superseded intent. No new DB/API behavior, no booking eligibility changes, no `CRS-demo` changes.
+4. Update the Arrangement changelog and any existing held-banner assertions. Add read-only tests with browser-only fixture changes if necessary: occupied arrival, retained viewport/grid context and no selection, footer button and Escape dismissal, same-tab reload, untouched reminder case, and desktop/phone appearance. Do not run SQL-writing suites or change app data.
+
+## Verification
+
+- Five targeted Chromium checks passed. They cover the B002 arrival, focus and shortcut blocking, Close and Escape, same-tab reload, a different too-soon reminder, 320px touch layout, B110 deferral behind the existing confirmation without altering its preserved selection, and B002 ghost retraction with no duplicate notification. Used existing testing data and a fixed browser clock, no data edits.
+- Checked light/dark desktop and touch renders (phone Close measured 76 × 48px). Screenshots in `/tmp/crs-occ-warning-review.0fZtnn/`. Pint, PHPStan and whitespace checks passed. No `CRS-demo` changes.

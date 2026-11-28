@@ -1,3 +1,7 @@
+## 2026-11-27 — show the occupied-slot warning as a modal
+
+When a slot from Venue Timetable is already occupied, Replacement Arrangement now opens **Slot no longer available** instead of showing the red banner. The warning names the venue, date and time. **Close** sits at the bottom left and leaves the lecturer on the same grid without selecting or booking anything. The other arrival reminders stay inline.
+
 ## 2026-11-27 — your pending slots and conflicts stand out
 
 Your pending slots use a stronger amber, and conflicts involving your own classes use a stronger red, on the grid and in the phone day view. The grid still says **Your Pending**, **Your Conflict**, or **Your & Cohorts Conflict** on hover. The phone view shows those words on the row.

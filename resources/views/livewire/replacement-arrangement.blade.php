@@ -222,11 +222,30 @@
             padding: 2px 6px;
             border-radius: var(--radius-sm);
         }
-        /* conflict variant: booked slot can't be auto-selected */
+        /* Other manual-pick reasons still use the inline reminder. */
         .booking-intent-manual {
             background: var(--color-error-container);
             color: var(--color-on-error-container);
             border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+        }
+        #occupiedSlotWarning {
+            padding: 0;
+            max-width: min(480px, calc(100% - 32px));
+            color: var(--color-on-surface);
+        }
+        #occupiedSlotWarning:not([open]) { display: none; }
+        #occupiedSlotWarning::backdrop { background: var(--color-scrim); }
+        #occupiedSlotWarning .modal-footer { justify-content: flex-start; align-items: flex-start; }
+        @media (max-width: 600px) {
+            #occupiedSlotWarning {
+                inset: auto 0 0;
+                max-width: 100%;
+                padding-bottom: env(safe-area-inset-bottom);
+            }
+            #occupiedSlotWarning .modal-footer .btn { width: auto; }
+        }
+        @media (any-pointer: coarse) {
+            #occupiedSlotWarning .modal-footer .btn { min-width: 48px; min-height: 48px; }
         }
         .semester-chip { display: none; }
         .page-header .semester-chip { display: none; }
@@ -2805,6 +2824,26 @@
 
         @include('partials.ui-arrangement-mobile')
 
+        <dialog class="modal" id="occupiedSlotWarning" role="alertdialog"
+                aria-labelledby="occupiedSlotWarningTitle" aria-describedby="occupiedSlotWarningBody">
+            <div class="modal-header">
+                <h2 class="modal-title" id="occupiedSlotWarningTitle">Slot no longer available</h2>
+            </div>
+            <div class="modal-body">
+                <div class="modal-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <p id="occupiedSlotWarningBody">The slot at <strong id="occupiedSlotWarningSlot"></strong> is already occupied. Pick another available slot.</p>
+            </div>
+            <form method="dialog" class="modal-footer">
+                <button class="btn btn-outline" autofocus>Close</button>
+            </form>
+        </dialog>
+
         <div class="modal-overlay" id="confirmModal" style="display:none">
         <div class="modal">
             <div class="modal-header">
@@ -2839,6 +2878,7 @@
         document.addEventListener('DOMContentLoaded', function () {
         /* Round 2: one closure-level owner for the top-zone state classes. */
         const topZone = document.getElementById('topZone');
+        const occupiedSlotWarning = document.getElementById('occupiedSlotWarning');
         // Closure-owned adapter; boot-time refreshes are safe before creation.
         let arrangementMobile = null;
         /* T05: refresh is COALESCED by the adapter — many calls settle into one
@@ -4494,6 +4534,7 @@
             if (e) e.stopPropagation();
             document.getElementById('confirmModal').style.display = 'none';
             confirmCallback = null;
+            if (shouldWarnOccupiedSlot()) scheduleOccupiedSlotWarning();
             // Reset Cancel button to its default behavior after any custom handler
             const cancelBtn = document.querySelector('#confirmModal .btn-outline');
             if (cancelBtn) cancelBtn.onclick = function(ev) { hideConfirmModal(ev); };
@@ -5092,6 +5133,7 @@
         function handleKeyDown(e) {
             if (GuideModal.isOpen()) return;
 
+            if (occupiedSlotWarning.open) return; // native dialog handles Escape
             const modal = document.getElementById('confirmModal');
             if (modal && modal.style.display === 'flex') {
                 if (e.key === 'Escape') hideConfirmModal(e);
@@ -5205,7 +5247,7 @@
             if (!e || (e.key !== '[' && e.key !== ']')) return;
             const infoOpen = arrangementMobile?.isInfoOpen?.() === true;
             const mobile = arrangementMobile?.isMobile?.() === true;
-            if (!infoOpen && !mobile && !GuideModal.isOpen()) return;
+            if (!occupiedSlotWarning.open && !infoOpen && !mobile && !GuideModal.isOpen()) return;
             e.preventDefault();
             e.stopImmediatePropagation();
         }
@@ -5883,6 +5925,36 @@
 
         function intentKey(i) { return i.venue + '|' + i.dateStr + '|' + i.timeStr; }
 
+        let occupiedWarningQueued = false;
+        let occupiedWarningKey = null;
+
+        function shouldWarnOccupiedSlot() {
+            return pendingBookingIntent && !intentBannerSuppressed && !intentCancelled
+                && (!intentFallbackNoMatch || currentCourse)
+                && intentNeedsManual && intentReason === 'held';
+        }
+
+        function scheduleOccupiedSlotWarning() {
+            if (occupiedWarningQueued || occupiedSlotWarning.open) return;
+            occupiedWarningQueued = true;
+            // Boot/prefill can render several reasons before the grid settles.
+            queueMicrotask(function () {
+                occupiedWarningQueued = false;
+                if (!shouldWarnOccupiedSlot() || document.getElementById('confirmModal').style.display === 'flex') return;
+                const { venue, dayAbbr, dateStr, timeStr } = pendingBookingIntent;
+                document.getElementById('occupiedSlotWarningSlot').textContent =
+                    venue + ' · ' + dayAbbr + ', ' + dateStr + ' · ' + to12h(timeStr);
+                occupiedWarningKey = intentKey(pendingBookingIntent);
+                arrangementMobile?.closeInfo?.();
+                occupiedSlotWarning.showModal();
+            });
+        }
+
+        occupiedSlotWarning.addEventListener('close', function () {
+            if (pendingBookingIntent && occupiedWarningKey === intentKey(pendingBookingIntent)) dismissBookingIntent();
+            occupiedWarningKey = null;
+        });
+
         /* SDD arrange-intent-session-choice (D3 item 7): fallback prefill.
            Fires only on full-intent arrivals that BYPASSED the producer modal
            (no ?session=) with no subject picked. Rules come from the PAGE_DATA
@@ -6038,7 +6110,6 @@
             if (!el) return;
             if (!pendingBookingIntent || intentBannerSuppressed || intentCancelled) { el.innerHTML = ''; return; }
             const i = pendingBookingIntent;
-            /* conflict case: the slot can't be auto-selected — error-toned notice */
             /* The fallback found NOTHING compatible (no subject picked yet) —
                the producer zero-compatible wording, used verbatim (user decision). */
             if (intentFallbackNoMatch && !currentCourse) {
@@ -6054,6 +6125,12 @@
                 </div>`;
                 return;
             }
+            if (shouldWarnOccupiedSlot()) {
+                el.replaceChildren();
+                scheduleOccupiedSlotWarning();
+                return;
+            }
+
             if (intentNeedsManual) {
                 let reason;
                 if (intentReason === 'too-soon') {
@@ -6065,7 +6142,7 @@
                 } else if (intentReason === 'in-the-way') {
                     reason = 'is already covered by another of your selections — clear it or pick another slot manually.';
                 } else {
-                    reason = 'is <span style="color:var(--color-on-error-container)">no longer available</span> on the ' + (currentVenue.code || currentVenue) + ' grid <span style="color:var(--color-on-primary-container)">— an existing class already occupies it.</span> <span style="color:var(--color-on-success-container)">Pick another slot</span> manually.';
+                    reason = 'can’t be pre-filled — please pick another slot manually.';
                 }
                 /* notif-ghost-retract-strip R2 (the user's 2026-10-30 bug report):
                    the attribution clause splits BY STATE. 'in-the-way' = a REAL
@@ -6170,7 +6247,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 } else {
                     intentReason = 'held';     // conservative default (defensive; shouldn't occur)
                 }
-                pulseTargetCell(i.dayIndex, i.hourIndex); /* the banner names the slot in words — no toast needed */
+                pulseTargetCell(i.dayIndex, i.hourIndex); /* the reminder names the slot — no toast needed */
             }
             renderBookingIntent();
         }
