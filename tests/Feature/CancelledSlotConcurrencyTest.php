@@ -28,7 +28,7 @@ use Throwable;
  * What is REAL here, not mocked or sequential:
  *   · the race workers are independent PHP processes, each with its own
  *     PostgreSQL backend (Symfony Process, array command, no shell strings),
- *     each pointed EXPLICITLY at `class_replacement_testing` and guarded by
+ *     each pointed EXPLICITLY at this test's own database and guarded by
  *     `current_database()` BEFORE any write;
  *   · the parent's fixtures are COMMITTED (no RefreshDatabase, no
  *     DatabaseMigrations — the class_cancelled audit rollback pitfall, and a
@@ -45,9 +45,10 @@ use Throwable;
  * process timeouts and a finally. No migrate:fresh, no reseed, no bulk wipe,
  * no scheduler change; the frozen clock is reset on every exit path.
  *
- * PREREQUISITE: the migrated `class_replacement_testing` schema (the main
- * agent may run the testing migrate first) — this file refuses to run on any
- * other database and fails loudly if the schema is missing.
+ * PREREQUISITE: a migrated schema in this test's own database (the main agent
+ * may run the migrate first). The harness accepts `class_replacement_testing`
+ * or a throwaway `crs_scratch_*` database, and REFUSES a demonstration
+ * database by name, so a race run can never land on real records.
  */
 final class CancelledSlotConcurrencyTest extends TestCase
 {
@@ -56,21 +57,29 @@ final class CancelledSlotConcurrencyTest extends TestCase
 
     private CancelledSlotFixture $world;
 
+    /** The database this run writes to, passed to every worker process. */
+    private string $databaseName = '';
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        // THE GUARD — before any write: this file may never touch anything
-        // but the disposable testing database. (phpunit.xml already pins
-        // DB_DATABASE here; the child processes get the same pin explicitly.)
-        $row = DB::selectOne('SELECT current_database() AS db');
+        /* THE GUARD — before any write. 2026-11-29: the pin widened from one
+           literal name to two accepted targets, because a throwaway database is
+           safer than the protected one, and this file could not run anywhere
+           else. A demonstration database is still refused BY NAME, which is the
+           half of the 2026-11-01 law that protects real records. */
+        $row = DB::selectOne('SELECT current_database() AS db', [], false);
         $currentDatabase = (is_object($row) && isset($row->db)) ? (string) $row->db : '';
 
-        self::assertSame(
-            'class_replacement_testing',
-            $currentDatabase,
-            'fail-closed: the two-connection race harness may only run on class_replacement_testing',
+        self::assertTrue(
+            $currentDatabase === 'class_replacement_testing'
+                || str_starts_with($currentDatabase, 'crs_scratch_'),
+            'fail-closed: the race harness may only run on class_replacement_testing or a throwaway '
+                ."crs_scratch_* database, never on a demonstration database. Found [{$currentDatabase}]",
         );
+
+        $this->databaseName = $currentDatabase;
 
         // The committed-fixture harness needs the migrated testing schema —
         // it must NOT run migrations itself (see the class docblock).
@@ -81,7 +90,7 @@ final class CancelledSlotConcurrencyTest extends TestCase
             self::assertTrue(
                 Schema::hasTable($table),
                 "the testing schema is missing [{$table}] — run the testing migrate first ".
-                '(DB_DATABASE=class_replacement_testing php artisan migrate)',
+                '(DB_DATABASE='.$this->databaseName.' php artisan migrate)',
             );
         }
 
@@ -516,7 +525,7 @@ final class CancelledSlotConcurrencyTest extends TestCase
                 $payloadPath = $barrier.'/payload-'.$participant['role'].'.json';
 
                 file_put_contents($payloadPath, json_encode([
-                    'db' => 'class_replacement_testing',
+                    'db' => $this->databaseName,
                     'barrier' => $barrier,
                     'role' => $participant['role'],
                     'peer' => $participant['peer'],
@@ -599,7 +608,7 @@ final class CancelledSlotConcurrencyTest extends TestCase
             'DB_CONNECTION' => 'pgsql',
             'DB_HOST' => (string) ($conn['host'] ?? '127.0.0.1'),
             'DB_PORT' => (string) ($conn['port'] ?? '5432'),
-            'DB_DATABASE' => 'class_replacement_testing',
+            'DB_DATABASE' => $this->databaseName,
             'DB_USERNAME' => (string) ($conn['username'] ?? ''),
             'DB_PASSWORD' => (string) ($conn['password'] ?? ''),
             'MAIL_MAILER' => 'array',

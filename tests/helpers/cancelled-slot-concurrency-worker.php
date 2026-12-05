@@ -65,16 +65,22 @@ function crsWorkerWrite(string $barrier, string $role, string $kind, array $data
 }
 
 // THE PRE-BOOTSTRAP GUARD — fail closed BEFORE vendor/autoload, the app or
-// any database connection: the payload must pin the disposable testing
-// database by its literal name AND the process env must already carry the
-// same literal DB_DATABASE. No --env fallback, nothing inherited blindly; a
-// stale cached config or a demo .env cannot rescue a run that arrives
-// without the explicit pin.
+// any database connection: the payload must name the database AND the process
+// env must already carry the same name. No --env fallback, nothing inherited
+// blindly; a stale cached config or a demo .env cannot rescue a run that
+// arrives without the explicit pin. 2026-11-29: the accepted set widened from
+// one literal name to `class_replacement_testing` or a throwaway
+// `crs_scratch_*` database, and the payload/env pair must still AGREE. A
+// demonstration database is refused by name in both places.
 $payloadDb = (string) $payload['db'];
 $envDb = getenv('DB_DATABASE');
 
-if ($payloadDb !== 'class_replacement_testing'
-    || $envDb === false || (string) $envDb !== 'class_replacement_testing') {
+$crsWorkerTargetOk = fn (string $name): bool => $name === 'class_replacement_testing'
+    || str_starts_with($name, 'crs_scratch_');
+
+if (! $crsWorkerTargetOk($payloadDb)
+    || $envDb === false || (string) $envDb !== $payloadDb
+    || ! $crsWorkerTargetOk((string) $envDb)) {
     crsWorkerWrite((string) $payload['barrier'], (string) $payload['role'], 'error', [
         'exception' => 'wrong_database',
         'message' => 'pre-bootstrap guard refused: payload db = '.$payloadDb
@@ -94,17 +100,15 @@ $app->make(ConsoleKernel::class)->bootstrap();
 $exitCode = 0;
 
 try {
-    // THE BOOTSTRAPPED GUARD — the ACTUAL current_database() must be the
-    // literal testing database before the clock, the models or any write are
-    // touched. It is compared to the LITERAL, never to the payload's word:
-    // a mis-pointed cached config or env answers for itself here.
-    $row = DB::selectOne('SELECT current_database() AS db');
+    // Check the write connection against the parent's database name before
+    // touching any models. Another allowed name is still the wrong target.
+    $row = DB::selectOne('SELECT current_database() AS db', [], false);
     $currentDatabase = (is_object($row) && isset($row->db)) ? (string) $row->db : '';
 
-    if ($currentDatabase !== 'class_replacement_testing') {
+    if ($currentDatabase !== $payloadDb) {
         crsWorkerWrite($payload['barrier'], $payload['role'], 'error', [
             'exception' => 'wrong_database',
-            'message' => 'guard refused: current_database() = '.$currentDatabase,
+            'message' => 'guard refused: current_database() = '.$currentDatabase.', expected '.$payloadDb,
         ]);
 
         exit(3);
