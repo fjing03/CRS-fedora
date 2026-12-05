@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\ApproveRequest;
 use App\Actions\RejectRequest;
 use App\Actions\SubmitReplacementRequest;
+use App\Livewire\RequestApproval;
 use App\Mail\ReplacementApprovalNotice;
 use App\Mail\ReplacementDecided;
 use App\Mail\ReplacementSubmitted;
@@ -642,12 +643,24 @@ final class ApprovalWorkflowTest extends TestCase
 
         Mail::fake();
 
-        // a fresh span at week 9 (the active-block unique: no request row yet)
-        ClassException::create(['class_session_id' => (int) $session->id, 'week_number' => 9, 'reason' => 'official_event']);
-        $freshIds = $this->craftSlotsOnly($session, 4, 9);
+        /* FR 2.17 rides the calendar, so a fixed week goes out of date: week 9
+           was bookable when this test was written and is in the past now. The
+           week is taken from the base case's bookable pairs on the session's
+           own weekday, which keeps the fixture truthful all semester. */
+        $pair = collect($this->bookablePairs())->first(fn ($p): bool => (int) $p[1] === (int) $session->day_of_week);
+
+        if ($pair === null) {
+            $this->markTestSkipped('no bookable weekday left in this semester');
+        }
+
+        $week = (int) $pair[0];
+
+        // a fresh span on a bookable week (the active-block unique: no request row yet)
+        ClassException::create(['class_session_id' => (int) $session->id, 'week_number' => $week, 'reason' => 'official_event']);
+        $freshIds = $this->craftSlotsOnly($session, 4, $week);
 
         $action = app(SubmitReplacementRequest::class);
-        $action($requester, $session, 9, $freshIds[0], null, 4);
+        $action($requester, $session, $week, $freshIds[0], null, 4);
 
         // FR 4.15: EVERY is_pl PL gets one queued copy (the seeder plants
         // multiple PLs; the count asserts ONE per PL).
@@ -727,5 +740,76 @@ final class ApprovalWorkflowTest extends TestCase
         $conflict = ValidityResult::conflict('x');
         $this->assertFalse($conflict->valid);
         $this->assertSame('x', $conflict->reason);
+    }
+
+    /* FR 3.8 - several requests decided together. The wire boundary is one
+       JSON call carrying a list of ids (RequestApproval::approve/reject), so
+       the batch law is asserted through the component, not the action. */
+    public function test_a_batch_approval_decides_every_request_in_one_call(): void
+    {
+        [$slotsA, , $pl, $requestA] = $this->pendingFixture(1);
+        [, , , $requestB] = $this->pendingFixture(1);
+
+        $this->actingAs($pl);
+
+        $result = (new RequestApproval)->approve(
+            (string) json_encode([(int) $requestA->id, (int) $requestB->id]),
+            'Batch note',
+        );
+
+        $this->assertSame(2, count($result['results']));
+        $this->assertTrue($result['results'][0]['ok']);
+        $this->assertTrue($result['results'][1]['ok']);
+
+        foreach ([$requestA, $requestB] as $r) {
+            $r->refresh();
+            $this->assertSame('approved', (string) $r->status);
+            $this->assertSame((int) $pl->id, (int) $r->approver_id);
+            $this->assertNotNull($r->decided_at);
+            $this->assertSame(2, AuditLog::query()
+                ->where('replacement_request_id', (int) $r->id)
+                ->where('action', 'approved')
+                ->count(), 'one per-cell flip row plus the summary row');
+        }
+
+        $this->assertSame('occupied', (string) TimeSlot::query()->whereKey($slotsA[0])->value('status'));
+    }
+
+    public function test_a_batch_rejection_applies_one_shared_reason_to_every_request(): void
+    {
+        [$slotsA, , $pl, $requestA] = $this->pendingFixture(1);
+        [, , , $requestB] = $this->pendingFixture(1);
+
+        $this->actingAs($pl);
+
+        $result = (new RequestApproval)->reject(
+            (string) json_encode([(int) $requestA->id, (int) $requestB->id]),
+            'Shared batch reason',
+        );
+
+        $this->assertSame(2, count($result['results']));
+
+        foreach ([$requestA, $requestB] as $r) {
+            $r->refresh();
+            $this->assertSame('rejected', (string) $r->status);
+            $this->assertSame('Shared batch reason', (string) $r->rejection_reason);
+            $this->assertNotNull($r->decided_at);
+            $this->assertSame(0, ReplacementRequestSlot::query()
+                ->where('replacement_request_id', (int) $r->id)
+                ->count(), 'the junction receipt is released');
+        }
+
+        $this->assertSame('available', (string) TimeSlot::query()->whereKey($slotsA[0])->value('status'));
+    }
+
+    public function test_a_batch_with_an_empty_reason_writes_nothing(): void
+    {
+        [, , $pl, $requestA] = $this->pendingFixture(1);
+
+        $this->actingAs($pl);
+
+        (new RequestApproval)->reject((string) json_encode([(int) $requestA->id]), '   ');
+
+        $this->assertSame('pending', (string) $requestA->refresh()->status, 'FR 3.6 refuses the batch before any write');
     }
 }
