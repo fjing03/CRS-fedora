@@ -1,3 +1,7 @@
+## 2026-12-08 — the Classes to Arrange card names what it counts
+
+The summary card now says **Classes needing requests**. The count and the **Need to Arrange** table status are unchanged.
+
 ## 2026-11-27 — choosing Completed shows completed requests
 
 Choosing Completed in the Status filter turns off Hide Completed. Turning hiding back on while Completed is selected clears that status filter. The opening order and the default of hiding completed requests stay the same.
