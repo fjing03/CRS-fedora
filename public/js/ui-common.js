@@ -6464,8 +6464,7 @@ const CancelClassModal = {
            is another week's legitimate class (its exception lives in its own
            source week), so NOTHING is excluded by session id here. */
         const wanted = String(ctx.event.sessionId != null ? ctx.event.sessionId : ctx.event.id);
-        /* the opened request's OWN make-up note is removed (it is this modal's
-           subject, not another week's block); every other note stays */
+        // An opened replacement is already part of the decision; do not list it again.
         const openedReqId = (isApproved && ctx.event.requestId != null)
             ? Number(ctx.event.requestId) : null;
 
@@ -6477,12 +6476,7 @@ const CancelClassModal = {
             const makeUps = (Array.isArray(res.makeUps) ? res.makeUps : [])
                 .filter((m) => openedReqId === null || m.requestId == null ||
                     Number(m.requestId) !== openedReqId);
-            const pendingMakeUps = makeUps.filter((m) => m.request === 'pending');
-
-            /* 2026-11-11 (user bug report): a day with only the opened class but a
-               waiting request still has something this box can do — the request is
-               withdrawable — so the block appears for it too. */
-            if (others.length === 0 && pendingMakeUps.length === 0 && makeUps.length === 0) return;
+            if (others.length === 0 && makeUps.length === 0) return;
             this._dayPayload = {
                 day: res.day,
                 date: res.date,
@@ -6538,26 +6532,22 @@ const CancelClassModal = {
 
         const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-        /* 2026-11-11 (user): a PENDING make-up block is a row of its own — ticking
-           it withdraws that request; the class it was arranged for is untouched.
-           An APPROVED one keeps the quiet note (withdrawing a promise is a
-           different decision, not this box's job). */
-        const pendingMakeUps = (makeUps || []).filter((m) => m.request === 'pending');
-        const noteOnly = (makeUps || []).filter((m) => m.request !== 'pending');
-
-        const makeupRows = pendingMakeUps.map((m) => {
+        // Pending means withdraw a request; approved means cancel the replacement class.
+        const makeupRows = makeUps.map((m) => {
+            const approved = m.request === 'approved';
+            const target = approved ? 'data-approved-request' : 'data-request';
             const cohorts = Array.isArray(m.cohorts) ? m.cohorts : [];
-            const cohortCell = cohorts.length > 1
+            const cohortCell = approved ? this._cohortCell(m) : cohorts.length > 1
                 ? '<span class="cdl-cohort" data-tip="' + esc(cohorts.join('\n')) + '">' + cohorts.length + ' cohorts' +
                     '<span class="sr-only"> \u2014 ' + esc(cohorts.join(', ')) + '</span></span>'
                 : (cohorts[0] ? '<span class="cdl-cohort">' + esc(cohorts[0]) + '</span>' : '');
             return '<li><label class="cancel-day-row">' +
-                '<input type="checkbox" data-request="' + esc(m.requestId) + '">' +
+                '<input type="checkbox" ' + target + '="' + esc(m.requestId) + '">' +
                 '<span class="cdl-time">' + esc(to12h(m.start) + ' ~ ' + to12h(m.end)) + '</span>' +
                 '<span class="cdl-what">' + esc(m.code + '(' + (m.type || '') + ')') + '</span>' +
                 '<span class="cdl-venue">' + esc(m.venue) + '</span>' +
                 '<span class="cdl-facts">' + cohortCell +
-                '<span class="cdl-flag"' + tip + '>1 request</span></span>' +
+                (approved ? '<span class="cdl-flag cdl-flag--replacement">Replacement</span>' : '<span class="cdl-flag"' + tip + '>1 request</span>') + '</span>' +
                 '</label></li>';
         }).join('');
 
@@ -6584,16 +6574,14 @@ const CancelClassModal = {
                         '<span class="cd-class-half"><span class="cd-count">' + others.length + '</span> <span class="cd-class-word">' +
                             (others.length === 1 ? 'class' : 'classes') + '</span>' +
                             '<span class="cd-plus"> + </span></span>' +
-                        '<span class="cd-req"><span class="cd-count-req">' + pendingMakeUps.length +
-                        '</span> <span class="cd-req-word">' + (pendingMakeUps.length === 1 ? 'request' : 'requests') + '</span></span>' +
+                        '<span class="cd-req"><span class="cd-count-req"></span> <span class="cd-req-word"></span></span>' +
                         ' on the <span class="info-keyword">same day</span></span>' +
                 '</label>' +
                 '<button type="button" class="cd-collapse" aria-expanded="true" title="Show or hide these classes">' +
                     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>' +
                 '</button>' +
             '</div>' +
-            '<ul class="cancel-day-list">' + rows + makeupRows + '</ul>' +
-            this._makeUpNote(noteOnly);
+            '<ul class="cancel-day-list">' + rows + makeupRows + '</ul>';
 
         /* 2026-11-11 (user): the block opens UNTICKED and FOLDED — the whole day is
            an offer, not a default. The sentence still names how many there are;
@@ -6620,31 +6608,6 @@ const CancelClassModal = {
         this._refreshDayGate();
     },
 
-    /**
-     * The make-up note (user, 2026-11-11): a make-up block that FALLS on this day
-     * belongs to another week's class, so it is named here instead of being given a
-     * tick — ticking it would cancel a class from a different week.
-     */
-    _makeUpNote(makeUps) {
-        if (!makeUps.length) return '';
-        const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-        const lines = makeUps.map((m) => esc(m.code + '(' + (m.type || '') + ')') +
-            ' \u00b7 week ' + esc(m.week) + ' \u00b7 ' + esc(to12h(m.start) + ' ~ ' + to12h(m.end)) +
-            (m.venue ? ' \u00b7 ' + esc(m.venue) : '')).join('\n');
-
-        /* 2026-11-17 (P2 phase 2): the note says how many blocks; WHICH blocks was the tip's job and
-           the tip needed a pointer. The list now follows the sentence for assistive tech — `lines` is
-           already entity-escaped above, so it is safe to append, and the newlines become separators. */
-        const noteDetail = '<span class="sr-only"> \u2014 ' + lines.split('\n').filter(Boolean).join('; ') + '</span>';
-        return '<p class="cancel-day-note" data-tip="' + esc(lines) + '">' +
-            (makeUps.length === 1 ? '1 requested block' : makeUps.length + ' requested blocks') +
-            ' that day ' +
-            (makeUps.length === 1 ? 'belongs' : 'belong') +
-            ' to another week \u2014 cancel ' + (makeUps.length === 1 ? 'it' : 'them') + ' from ' +
-            (makeUps.length === 1 ? 'its' : 'their') + ' own class.' + noteDetail + '</p>';
-    },
-
     _dayBoxes(scope) {
         return Array.prototype.slice.call(scope.querySelectorAll('.cancel-day-row input'));
     },
@@ -6662,6 +6625,7 @@ const CancelClassModal = {
         return this._dayBoxes(scope).filter((b) => b.checked).map((b) => ({
             session: b.dataset.session || null,
             request: b.dataset.request || null,
+            approvedRequest: b.dataset.approvedRequest || null,
         }));
     },
 
@@ -6946,7 +6910,8 @@ const CancelClassModal = {
            recurring row of that same session on this landing day is another
            week's legitimate class, not the opened one. */
         const sessionsToCancel = isApproved ? dayIds.slice() : (openedId ? [openedId] : []).concat(dayIds);
-        const approvedIds = approvedReqId ? [approvedReqId] : [];
+        const approvedIds = (approvedReqId ? [approvedReqId] : [])
+            .concat(daySel.filter((x) => x.approvedRequest).map((x) => x.approvedRequest));
 
         let res = null;
         try {

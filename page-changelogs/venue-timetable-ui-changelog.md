@@ -1,3 +1,7 @@
+## 2026-12-08 — Include approved replacements in same-day cancellation
+
+The **Cancel Class?** modal lets you select your other approved replacements on the shown date from either a normal class or a replacement block, including classes in other venues. The **Replacement** badge sits below the cohort label. Pending requests remain separate withdrawals.
+
 ## 2026-11-26 — Hide the course exceptions table and introduction
 
 In **How to use this page → Venue rules**, the **Course exceptions** heading, introductory sentence and table are commented out. The empty-state messages and booking rules are unchanged.

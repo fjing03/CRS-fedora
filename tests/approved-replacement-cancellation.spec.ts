@@ -33,7 +33,7 @@ import { abortUnlessTestingTarget } from './helpers/receipt-target-guard';
  * Arrange Now; server-failure inline hint with no local mutation; missing
  * requestId refusal; missing exact single receipt NOT invented; success
  * dismiss refresh callback; _loadDayScope same-session other-week retention
- * + own make-up note removal; stale async scope answer ignored. Plus
+ * + own replacement row removal; stale async scope answer ignored. Plus
  * responsive light/dark screenshots at 1440 and 390 (SYNTHETIC component UI
  * only — fixture-driven, not a live page).
  *
@@ -378,6 +378,106 @@ test.describe('CancelClassModal — approved replacement cancellation (D4, read-
     expect(box).toContain('withdrawn');   // the pending tick → 1 request withdrawn total
   });
 
+  const sameSessionDay = {
+    ...DAY_PAYLOAD,
+    classes: [{ ...DAY_PAYLOAD.classes[0], sessionId: 77 }],
+    makeUps: [
+      { requestId: 5501, request: 'approved', week: 3, start: '13:00', end: '14:00', code: 'DFT2', type: 'L', venue: 'B001',
+        cohortDetails: [{ label: 'DSF2 (S1) G1', full: 'Diploma in Software Engineering — Year 2, Semester 1, Group 1' }] },
+      ...DAY_PAYLOAD.makeUps,
+    ],
+  };
+
+  for (const opened of ['normal', 'replacement'] as const) {
+    test(`same session on the calendar: ${opened} entry can cancel both classes`, async ({ page }) => {
+      await page.evaluate((status) => {
+        (window as unknown as Harness).__openApproved(status === 'normal'
+          ? { id: 77, status, requestId: undefined, start: 14, end: 16 }
+          : undefined);
+      }, opened);
+      await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, sameSessionDay);
+      const scope = page.locator('#cancelDayScope');
+      const extra = opened === 'normal' ? '[data-approved-request="5501"]' : '[data-session="77"]';
+      const openedRow = opened === 'normal' ? '[data-session="77"]' : '[data-approved-request="5501"]';
+      await expect(scope.locator(openedRow)).toHaveCount(0);
+      await expect(scope.locator('.cd-collapse')).toHaveAttribute('aria-expanded', 'false');
+      await scope.locator('.cd-collapse').click();
+      await expect(scope.locator(extra)).not.toBeChecked();
+      if (opened === 'normal') {
+        const facts = scope.locator('label').filter({ has: page.locator(extra) }).locator('.cdl-facts');
+        await expect(facts.locator(':scope > :nth-child(1)')).toContainText('DSF2 (S1) G1');
+        await expect(facts.locator(':scope > :nth-child(1)')).toHaveAttribute('data-tip', /Diploma in Software Engineering/);
+        await expect(facts.locator(':scope > :nth-child(2)')).toHaveText('Replacement');
+      }
+      await scope.locator(extra).check();
+      await expect(scope.locator('[data-request="5502"]')).not.toBeChecked();
+      await expect(page.locator('#confirmCancelClassBtn')).toHaveText('Yes, Cancel 2 Classes');
+      await pickReason(page);
+      await page.evaluate((r) => { (window as unknown as Harness).__setNext(r); }, {
+        ok: true, cancelled: [APPROVED_RECEIPT, { ...TUTORIAL_RECEIPT, session_id: 77 }],
+      });
+      await page.click('#confirmCancelClassBtn');
+      await expect(page.locator('#cancelDaySuccess')).toContainText('2 classes cancelled');
+      expect(await readCalls(page)).toEqual([{
+        method: 'cancelClassDay', args: [6, 2, 'medical_leave', '', [], ['77'], ['5501']],
+      }]);
+    });
+  }
+
+  test('an unticked approved replacement is not sent with a normal cancellation', async ({ page }) => {
+    await page.evaluate(() => {
+      (window as unknown as Harness).__openApproved({ id: 77, status: 'normal', requestId: undefined, start: 14, end: 16 });
+    });
+    await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, sameSessionDay);
+    const scope = page.locator('#cancelDayScope');
+    await expect(scope.locator('[data-approved-request="5501"]')).toBeAttached();
+    await pickReason(page);
+    await expect(page.locator('#confirmCancelClassBtn')).toHaveText('Yes, Cancel Class');
+    await page.evaluate(() => { (window as unknown as Harness).__setNext({ ok: false, hint: 'Fixture stopped the cancellation.' }); });
+    await page.click('#confirmCancelClassBtn');
+    await expect(page.locator('#cancelReasonHint')).toHaveText('Fixture stopped the cancellation.');
+    expect(await readCalls(page)).toEqual([{ method: 'cancelClass', args: ['77', 6, 'medical_leave', ''] }]);
+  });
+
+  test.describe('touch phone', () => {
+    test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+
+    test('a replacement row can be read and tapped without horizontal scrolling', async ({ page }, testInfo) => {
+      await page.evaluate(() => {
+        (window as unknown as Harness).__openApproved({ id: 77, status: 'normal', requestId: undefined, start: 14, end: 16 });
+      });
+      await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, sameSessionDay);
+      const scope = page.locator('#cancelDayScope');
+      const expand = scope.locator('.cd-collapse');
+      await expand.tap();
+      const replacement = scope.getByRole('checkbox', { name: /1:00 PM ~ 2:00 PM.*Replacement/ });
+      const row = scope.locator('label').filter({ has: page.locator('[data-approved-request="5501"]') });
+      await expect(replacement).toBeVisible();
+      const cohortBox = await row.locator('.cdl-cohort').boundingBox();
+      const badgeBox = await row.getByText('Replacement', { exact: true }).boundingBox();
+      expect(badgeBox!.y).toBeGreaterThanOrEqual(cohortBox!.y + cohortBox!.height);
+      for (const control of [expand, row]) {
+        const box = await control.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(48);
+        expect(box?.height).toBeGreaterThanOrEqual(48);
+      }
+      await row.tap();
+      await expect(page.locator('#confirmCancelClassBtn')).toHaveText('Yes, Cancel 2 Classes');
+      expect(await scope.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await scope.screenshot({ path: testInfo.outputPath('same-day-replacement-320-touch.png') });
+    });
+  });
+
+  test('a day without other options has no bulk checkbox', async ({ page }) => {
+    await page.evaluate(() => { (window as unknown as Harness).__openApproved(); });
+    await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, {
+      ...sameSessionDay, classes: [], makeUps: [sameSessionDay.makeUps[0]],
+    });
+    await pickReason(page);
+    await expect(page.locator('#cancelDayScope')).toBeHidden();
+    await expect(page.locator('#confirmCancelClassBtn')).toHaveText('Yes, Cancel Class');
+  });
+
   test('defensive partial receipt (tutorial-only): success count 1, ONLY the acknowledged row, no fabricated opened approved', async ({ page }) => {
     await page.evaluate(() => { (window as unknown as Harness).__openApproved(); });
     await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, DAY_PAYLOAD);
@@ -482,12 +582,12 @@ test.describe('CancelClassModal — approved replacement cancellation (D4, read-
     expect(st.shown).toBe(false);
   });
 
-  test('_loadDayScope (approved open): same-session other-week normal row RETAINED, own make-up note removed', async ({ page }) => {
+  test('approved open: same-session normal row and other approved replacement remain selectable', async ({ page }) => {
     await page.evaluate(() => { (window as unknown as Harness).__openApproved(); });
     /* the opened replacement is session 77 — a recurring row of the SAME
        session on this landing weekday is another week's legitimate class;
-       the opened request's OWN make-up note (5501/DFT2) is removed, every
-       other note (5502/NIM2) stays */
+       the opened request's own row (5501/DFT2) is removed, but a different
+       approved replacement (5502/NIM2) stays selectable. */
     await page.evaluate((p) => { (window as unknown as Harness).__resolveDay(0, p); }, {
       ok: true, day: 2, date: '2027-03-31',
       classes: [
@@ -495,7 +595,10 @@ test.describe('CancelClassModal — approved replacement cancellation (D4, read-
       ],
       makeUps: [
         { requestId: 5501, request: 'approved', week: 3, start: '13:00', end: '14:00', code: 'DFT2', type: 'L', venue: 'B001', cohorts: [] },
-        { requestId: 5502, request: 'approved', week: 4, start: '10:00', end: '11:00', code: 'NIM2', type: 'L', venue: 'B003', cohorts: [] },
+        { requestId: 5502, request: 'approved', week: 4, start: '10:00', end: '11:00', code: 'NIM2', type: 'L', venue: 'B003', cohortDetails: [
+          { label: 'RSD2 (S1) G1', full: 'Software Systems Development — Group 1' },
+          { label: 'RSD2 (S1) G2', full: 'Software Systems Development — Group 2' },
+        ] },
       ],
     });
     await expect(page.locator('#cancelDayScope')).toBeVisible();
@@ -503,8 +606,15 @@ test.describe('CancelClassModal — approved replacement cancellation (D4, read-
     const scope = await page.evaluate(() => (document.getElementById('cancelDayScope') as HTMLElement).innerHTML);
     expect(scope).toContain('data-session="77"');   // same-session other-week row kept (NO session-id exclusion)
     expect(scope).toContain('OTH9');
-    expect(scope).toContain('NIM2');                // the other request's note stays
-    expect(scope).not.toContain('DFT2');            // the OWN make-up note is gone
+    expect(scope).toContain('data-approved-request="5502"');
+    expect(scope).toContain('NIM2');
+    expect(scope).not.toContain('DFT2');
+    await page.locator('#cancelDayScope .cd-collapse').click();
+    const facts = page.locator('#cancelDayScope .cancel-day-row')
+      .filter({ has: page.locator('[data-approved-request="5502"]') }).locator('.cdl-facts');
+    await expect(facts.locator('.cdl-cohort')).toContainText('2 cohorts');
+    await expect(facts.locator('.cdl-cohort')).toHaveAttribute('data-tip', /Group 1[\s\S]*Group 2/);
+    await expect(facts.getByText('Replacement')).toBeVisible();
   });
 
   test('stale async day-scope answer from an EARLIER open is ignored', async ({ page }) => {

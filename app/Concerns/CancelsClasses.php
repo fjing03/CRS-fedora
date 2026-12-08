@@ -10,6 +10,7 @@ use App\Exceptions\OccurrenceWriteLockContended;
 use App\Models\ClassSession;
 use App\Models\ReplacementRequest;
 use App\Models\Semester;
+use App\Models\Venue;
 use App\Services\OccurrenceMutationLocks;
 use App\Services\ReplacementRequestMapper;
 use App\Support\CohortLabel;
@@ -165,11 +166,8 @@ trait CancelsClasses
 
         $classes = $this->dayClasses($semester, $weekNumber, $dayIndex);
 
-        /* 2026-11-11 (user, bug report): the grid also paints a class's PENDING or
-           APPROVED make-up block in the week the make-up falls in. Such a block is
-           NOT a class timetabled that day — its occurrence lives in another week —
-           so it is reported by name and never tickable: a tick there would cancel a
-           class from a different week (the parked bulk lane's wrong-week hazard). */
+        // Day options can include two occurrences of one session: a normal class
+        // for this week, and an approved replacement identified by its request ID.
         $makeUps = $this->makeUpsOnDay($semester, $weekNumber, $dayIndex);
 
         $date = Carbon::parse((string) $semester->start_date)
@@ -436,48 +434,77 @@ trait CancelsClasses
     }
 
     /**
-     * The make-up blocks that FALL on this date but belong to another week's
-     * occurrence (pending or approved requests of my own). Reported for honesty,
-     * never tickable — see the note in `myDayClasses()`.
+     * The owner's approved replacements landing on this date, plus the existing
+     * cross-week pending withdrawals. An approved row names the actual landing
+     * but is keyed by request ID, never by the recurring session.
      *
      * @return array<int, array<string, mixed>>
      */
     private function makeUpsOnDay(Semester $semester, int $weekNumber, int $dayIndex): array
     {
-        return ReplacementRequest::query()
-            ->with(['classSession.module', 'replacementTimeSlot.venue'])
+        $onDay = static function ($q) use ($semester, $weekNumber, $dayIndex): void {
+            $q->where('semester_id', (int) $semester->id)
+                ->where('week_number', $weekNumber)->where('day_of_week', $dayIndex);
+        };
+
+        $requests = ReplacementRequest::query()
+            ->with(['classSession.module', 'classSession.cohorts.programme', 'replacementTimeSlot.venue'])
             ->withCount('requestSlots as cells_count')
             ->where('proposer_id', auth()->id())
             ->where('semester_id', (int) $semester->id)
             ->whereIn('status', ['pending', 'approved'])
-            ->where('week_number', '!=', $weekNumber)   // its own occurrence is another week
-            ->whereHas('replacementTimeSlot', function ($q) use ($weekNumber, $dayIndex): void {
-                $q->where('week_number', $weekNumber)->where('day_of_week', $dayIndex);
-            })
-            ->get()
-            ->map(function (ReplacementRequest $r): ?array {
+            ->where(fn ($q) => $q->where('status', 'approved')->orWhere('week_number', '!=', $weekNumber))
+            ->where(fn ($q) => $q->whereHas('replacementTimeSlot', $onDay)
+                ->orWhere(fn ($linked) => $linked->where('status', 'approved')->whereHas('requestSlots.timeSlot', $onDay)))
+            ->get();
+
+        $approved = $requests->where('status', 'approved');
+        $mapper = new ReplacementRequestMapper;
+        $spans = $mapper->spansForRequests($approved->map(fn (ReplacementRequest $r): int => (int) $r->id)->values()->all());
+        $venueIds = array_column($spans, 'venue_id');
+        $venues = $venueIds === [] ? collect() : Venue::query()->whereKey(array_unique($venueIds))->pluck('room_code', 'id');
+
+        return $requests
+            ->map(function (ReplacementRequest $r) use ($semester, $weekNumber, $dayIndex, $mapper, $spans, $venues): ?array {
                 $slot = $r->replacementTimeSlot;
-                // The request and its eager-loaded slot are read separately.
-                if ($slot === null) {
-                    return null;
-                }
-
                 $session = $r->classSession;
+                $cohortFields = [];
 
-                /* the block's REAL run: the anchor cell widened by the number of
-                   cells the request holds (a 2-cell request is an hour, not 30 min) */
-                $cells = max(1, (int) ($r->cells_count ?? 1));
-                $endAt = Carbon::parse((string) $slot->start_time)->addMinutes(30 * $cells);
+                if ($r->status === 'approved') {
+                    $span = $spans[(int) $r->id] ?? $mapper->spanFromAnchor($slot, $r->replacement_span);
+                    if ($session === null || (int) $session->lecturer_id !== (int) auth()->id()
+                        || (int) $session->semester_id !== (int) $semester->id
+                        || $span === null || $span['week'] !== $weekNumber || $span['day'] !== $dayIndex) {
+                        return null;
+                    }
+
+                    $start = substr($span['start'], 0, 5);
+                    $end = substr($span['end'], 0, 5);
+                    $venue = $venues->get($span['venue_id']) ?? $slot->venue->room_code ?? '';
+                    $cohortFields = ['cohortDetails' => $this->dayCohortDetails($session)];
+                } else {
+                    // The request and its eager-loaded slot are read separately.
+                    if ($slot === null) {
+                        return null;
+                    }
+
+                    // Keep the existing pending withdrawal preview and width.
+                    $cells = max(1, (int) ($r->cells_count ?? 1));
+                    $start = substr((string) $slot->start_time, 0, 5);
+                    $end = Carbon::parse((string) $slot->start_time)->addMinutes(30 * $cells)->format('H:i');
+                    $venue = (string) ($slot->venue->room_code ?? '');
+                }
 
                 return [
                     'requestId' => (int) $r->id,
                     'code' => (string) ($session->module->module_code ?? ''),
                     'type' => (string) ($session->session_type ?? ''),
                     'week' => (int) $r->week_number,
-                    'start' => substr((string) $slot->start_time, 0, 5),
-                    'end' => $endAt->format('H:i'),
-                    'venue' => (string) ($slot->venue->room_code ?? ''),
+                    'start' => $start,
+                    'end' => $end,
+                    'venue' => $venue,
                     'request' => (string) $r->status,
+                    ...$cohortFields,
                 ];
             })
             ->filter()
@@ -536,18 +563,21 @@ trait CancelsClasses
                     ->map(fn ($c): string => CohortLabel::spaced($c))
                     ->values()
                     ->all(),
-                /* the hover says the FULL name of the same cohort — one compact
-                   code on the row, the spelling-out on the tip (user, 2026-11-11) */
-                'cohortDetails' => $session->cohorts
-                    ->map(fn ($c): array => [
-                        'label' => CohortLabel::spaced($c),
-                        'full' => CohortLabel::full($c),
-                    ])
-                    ->values()
-                    ->all(),
+                'cohortDetails' => $this->dayCohortDetails($session),
                 'students' => (int) $session->cohorts->sum('student_count'),
                 'request' => $request === null ? 'none' : (string) $request->status,
             ];
         })->all();
+    }
+
+    /** @return list<array{label: string, full: string}> */
+    private function dayCohortDetails(ClassSession $session): array
+    {
+        return array_values($session->cohorts
+            ->map(fn ($cohort): array => [
+                'label' => CohortLabel::spaced($cohort),
+                'full' => CohortLabel::full($cohort),
+            ])
+            ->all());
     }
 }

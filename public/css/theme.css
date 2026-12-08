@@ -2940,6 +2940,10 @@ html.light .summary-section--flip .card-total .summary-card-front .summary-label
     width: 14px; height: 14px; accent-color: var(--color-primary);
     position: relative; top: 2px; cursor: pointer; flex: 0 0 auto;
 }
+@media (any-pointer: coarse) {
+    .cancel-day-toggle, .cancel-day-row { min-height: 48px; align-content: center; }
+    .cd-collapse { width: 48px; height: 48px; margin: 0; }
+}
 .cancel-day-list .cdl-time,
 .cancel-day-done .cdl-time {
     font-variant-numeric: tabular-nums; min-width: 122px;
@@ -2957,6 +2961,8 @@ html.light .summary-section--flip .card-total .summary-card-front .summary-label
     padding: 1px 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
 }
 .cdl-flag--withdrawn { color: var(--color-on-error-container); background: var(--color-error-container); }
+.cdl-flag--replacement { color: var(--color-on-primary-container); background: var(--color-primary-container); }
+.cdl-flag--replacement { color: var(--color-on-primary-container); background: var(--color-primary-container); }
 /* the sentence's second count (classes + requests) — the user's wording, one
    sentence with two live numbers; the request half hides itself at zero */
 .cancel-day-toggle .cd-req { display: inline; }
@@ -2989,13 +2995,6 @@ html.light .summary-section--flip .card-total .summary-card-front .summary-label
 .cancel-day-done { border-top: 1px solid var(--color-outline-variant); padding-top: 8px; }
 @media (max-width: 520px) {
     .cancel-day-totals { flex-direction: column; }
-}
-
-/* the make-up note under the list (user, 2026-11-11): a block that falls on this
-   day but belongs to another week's class — reported, never tickable */
-.cancel-day-note {
-    margin: 8px 0 0 25px; font-size: 11.5px; line-height: 1.45;
-    color: var(--color-on-surface-variant); cursor: help;
 }
 
 /* the success screen's list — the same cells, one tick each */

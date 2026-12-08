@@ -898,6 +898,49 @@ final class ApprovedReplacementCancellationTest extends TestCase
 
     /* ══════════════ the day batch: mixed / approved-only / atomicity ══════════════ */
 
+    public function test_day_read_offers_approved_landings_even_when_the_source_is_in_the_same_week(): void
+    {
+        $this->actingAs($this->owner);
+        $timetable = new MyTimetable;
+        $day = $timetable->myDayClasses(self::SOURCE_WEEK, 3);
+        $approved = collect($day['makeUps'])->firstWhere('requestId', (int) $this->reportRequest->id);
+
+        $this->assertNotNull($approved, 'a same-week approved landing is a separate day option');
+        $this->assertSame(['approved', '13:00', '14:00', $this->v1->room_code], [
+            $approved['request'], $approved['start'], $approved['end'], $approved['venue'],
+        ]);
+        $this->assertSame([[
+            'label' => 'APRP3 (S1) G1',
+            'full' => 'Approved Fixture Programme — Year 3, Semester 1, Group 1',
+        ]], $approved['cohortDetails']);
+        $this->assertNull(collect($day['classes'])->firstWhere('sessionId', (int) $this->report->id));
+        $this->assertNull(collect($timetable->myDayClasses(self::SOURCE_WEEK, 4)['makeUps'])->firstWhere('requestId', (int) $this->reportRequest->id));
+
+        $this->actingAs($this->other);
+        $this->assertNull(collect($timetable->myDayClasses(self::SOURCE_WEEK, 3)['makeUps'])->firstWhere('requestId', (int) $this->reportRequest->id));
+    }
+
+    public function test_day_can_cancel_an_approved_landing_and_the_normal_occurrence_with_the_same_session_id(): void
+    {
+        $landingWeek = self::SOURCE_WEEK + 1;
+        $session = $this->makeSession($this->owner, $this->v3, 3, '11:30:00', '12:30:00', [$this->cohortA->id]);
+        $this->grid($session, self::SOURCE_WEEK);
+        $this->grid($session, $landingWeek);
+        $this->realCancel($session, self::SOURCE_WEEK);
+        [$request, $landing] = $this->approvedRequest(
+            $session, self::SOURCE_WEEK, $this->v2, $landingWeek, 3, '09:00:00', 2, null, true,
+        );
+        $before = $this->capture($landing);
+        $res = $this->cancelDay($landingWeek, 3, 'medical_leave', null, [], [$session->id], [$request->id]);
+
+        $this->assertTrue($res['ok'], json_encode($res));
+        $this->assertCount(2, $res['cancelled']);
+        $this->assertSame('cancelled', (string) $request->refresh()->status);
+        $this->assertReleased($landing, $before);
+        $this->assertSame(1, $this->sourceAuditCount($session, self::SOURCE_WEEK));
+        $this->assertSame(1, $this->sourceAuditCount($session, $landingWeek));
+    }
+
     public function test_a_mixed_day_decision_cancels_withdraws_and_cancels_approved_in_one_transaction(): void
     {
         $landing = $this->approvedLandingCells($this->reportRequest);

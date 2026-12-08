@@ -1,3 +1,7 @@
+## 2026-12-08 — Include approved replacements in same-day cancellation
+
+The staff **Cancel Class?** modal lets you select your other approved replacements on the shown date from either a normal class or a replacement block. The **Replacement** badge sits below the cohort label. Pending requests remain separate withdrawals.
+
 ## 2026-11-26 — Show class ownership with fill on paper
 
 On the Student Timetable printout, a darker fill marks your classes and a lighter fill marks other lecturers’ classes. All class blocks use the same 1px border. The ownership hint stays on the whole-semester sheet.

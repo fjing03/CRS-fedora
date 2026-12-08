@@ -1,3 +1,7 @@
+## 2026-12-08 — Cancel same-day classes from either block
+
+Open **Cancel Class?** on a normal class or an approved replacement to select other classes you teach on that date. An approved replacement shows its actual time and venue, with a **Replacement** badge below the cohort. It counts as a class even if its original occurrence was in another week. Nothing extra is ticked by default. Pending requests still count separately as withdrawals.
+
 ## 2026-11-26 — Thin borders on paper
 
 Printed class blocks now use a 1px border. Class fills, session labels, and the on-screen timetable are unchanged.
