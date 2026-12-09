@@ -95,7 +95,7 @@ class ReplacementHome extends Component
             ->get([
                 'id', 'class_session_id', 'week_number', 'status', 'submitted_at',
                 'replacement_time_slot_id', 'replacement_span',
-                'remarks', 'rejection_reason',
+                'remarks', 'rejection_reason', 'approver_id',
             ])
             ->keyBy(fn (ReplacementRequest $r): string => $r->class_session_id.':'.$r->week_number);
 
@@ -271,6 +271,11 @@ class ReplacementHome extends Component
             ? $mapper->approvalDeadlineLabel($strings['date'], $strings['time'], (int) $session->semester_id)
             : null;
         $vocabulary = $mapper->statusVocabulary($status, $strings['date'], 'lecturer', $deadline);
+        $automaticRejection = null;
+        if ($status === 'rejected' && $latest->approver_id === null) {
+            $automaticRejection = $mapper->automaticRejectionTiming($strings['date'], $strings['time'], (int) $session->semester_id);
+            $vocabulary['tip'] = $vocabulary['sentence'] = 'The system automatically rejected this request.';
+        }
 
         /* explore-brief row 4 (the design authority) — the holiday badge names
            the DAY itself, from the `holidays` row's label ("Christmas Day").
@@ -331,6 +336,7 @@ class ReplacementHome extends Component
                exactly like the Need to Arrange state it is being displayed as */
             'remarks' => $ownerCancelled ? null : $latest?->remarks,
             'rejectionReason' => $ownerCancelled ? null : $latest?->rejection_reason,
+            'automaticRejection' => $automaticRejection,
         ];
     }
 

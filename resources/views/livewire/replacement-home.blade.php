@@ -56,6 +56,7 @@
         }
 
         .grid-scroll .timetable { min-width: 1280px; }
+        .auto-rejection-heading { color: var(--color-on-error-container); }
 
         /* ───── Urgency bands ───── the .urgency-* colour rules are SHARED now
            (theme.css) because the Request Approval page prints the same
@@ -1195,14 +1196,22 @@
                 )
             });
 
-            /* Tab 4 — the status: badge + ONE sentence + [reason] + [remark]. */
+            /* Tab 4 — the status: badge + description + decision facts + remark. */
+            var rejectionHtml = '';
+            if (c.automaticRejection) {
+                var timing = c.automaticRejection;
+                rejectionHtml = DetailModal.row('Rejection Reason',
+                    '<strong class="auto-rejection-heading">Automatically rejected</strong>' +
+                    ' -- This request was still awaiting approval when fewer than 3 working hours remained before the proposed start.') +
+                    DetailModal.row('Proposed start', timing.proposedStart ? escHtml(timing.proposedStart) : null) +
+                    DetailModal.row('Approval deadline', timing.approvalDeadline ? escHtml(timing.approvalDeadline) : null);
+            } else if (c.requestStatus === 'rejected' && c.rejectionReason) {
+                rejectionHtml = DetailModal.row('Rejection Reason', escHtml(c.rejectionReason), { strong: true });
+            }
             var statusHtml = '<div class="detail-row"><span class="detail-label">Status</span><span class="detail-value">' +
                 statusCell(c) + '</span></div>' +
-                DetailModal.row('Status Description', statusDescOf(c)) +
-                (c.requestStatus === 'rejected' && c.rejectionReason
-                    ? DetailModal.row('Rejection Reason', c.rejectionReason, { strong: true })
-                    : '') +
-                (c.remarks ? DetailModal.row('Remark', c.remarks) : '');
+                DetailModal.row('Status Description', statusDescOf(c)) + rejectionHtml +
+                (c.remarks ? DetailModal.row('Remark', escHtml(c.remarks)) : '');
             tabs.push({
                 key: 'status',
                 label: 'Status',

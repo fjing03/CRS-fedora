@@ -784,8 +784,17 @@ test.describe('cancelled-slot-reuse A20 — approved/ending lifecycle on the tes
     /* the display aftermath on the normal viewport */
     const { context: ctx2, page: page2, errors: errors2 } = await openStaff(browser, FIX_STAFF_STATE);
     await page2.goto(`${CSR_BASE}/my-replacements?bust=${Date.now()}`, { waitUntil: 'networkidle', timeout: 60_000 });
-    await expect(page2.locator(`#tableBody tr[data-request-id="${requestId}"] .col-status .badge`))
-      .toHaveText('Rejected', { timeout: 20_000 });
+    const autoRejectedRow = page2.locator(`#tableBody tr[data-request-id="${requestId}"]`);
+    await expect(autoRejectedRow.locator('.col-status .badge')).toHaveText('Rejected', { timeout: 20_000 });
+    await autoRejectedRow.click();
+    const quickView = page2.locator('#quickViewModal');
+    await quickView.getByRole('button', { name: 'Status', exact: true }).click();
+    const statusPanel = quickView.locator('[data-panel="status"]');
+    await expect(statusPanel.locator('strong.auto-rejection-heading')).toHaveText('Automatically rejected');
+    await expect(statusPanel).toContainText('Automatically rejected -- This request was still awaiting approval when fewer than 3 working hours remained before the proposed start.');
+    await expect(statusPanel).toContainText(/Proposed start\s*9:00 AM, \d{1,2} \w{3} \d{4}/);
+    await expect(statusPanel).toContainText(/Approval deadline\s*\d{1,2}:\d{2} [AP]M, \d{1,2} \w{3} \d{4}/);
+    await expect(statusPanel).not.toContainText('The Programme Leader has REJECTED');
 
     await gotoMyTimetableWeek(page2, dw.week - 1);
     const events = await servedEvents(page2, dw.week - 1);

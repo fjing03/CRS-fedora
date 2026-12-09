@@ -537,22 +537,38 @@ final class ReplacementRequestMapper
      */
     public function approvalDeadlineLabel(?string $date, ?string $time, int $semesterId): ?string
     {
+        $start = $this->proposedStartAt($date, $time);
+
+        return LocalTime::stamp($this->approvalDeadlineAt($start, $semesterId), 'D, j M Y, g:i A');
+    }
+
+    /** @return array{proposedStart: ?string, approvalDeadline: ?string} */
+    public function automaticRejectionTiming(?string $date, ?string $time, int $semesterId): array
+    {
+        $start = $this->proposedStartAt($date, $time);
+        $format = 'g:i A, j M Y';
+
+        return [
+            'proposedStart' => LocalTime::stamp($start, $format),
+            'approvalDeadline' => LocalTime::stamp($this->approvalDeadlineAt($start, $semesterId), $format),
+        ];
+    }
+
+    private function proposedStartAt(?string $date, ?string $time): ?Carbon
+    {
         if ($date === null || $time === null) {
             return null;
         }
 
-        // `replacementStrings()` prints 'HH:MM – HH:MM'; the deadline walks back
-        // from the SPAN'S FIRST cell, so only the left side matters.
+        // `replacementStrings()` prints 'HH:MM – HH:MM'; use the span's first cell.
         $start = trim(explode('–', $time)[0]);
 
-        if ($start === '') {
-            return null;
-        }
+        return $start === '' ? null : Carbon::parse($date.' '.$start, LocalTime::TZ);
+    }
 
-        $startAt = Carbon::parse($date.' '.$start, LocalTime::TZ);
-        $workingHours = new WorkingHours($this->semesterFor($semesterId));
-
-        return LocalTime::stamp($workingHours->earliestApproval($startAt), 'D, j M Y, g:i A');
+    private function approvalDeadlineAt(?Carbon $start, int $semesterId): ?Carbon
+    {
+        return $start === null ? null : (new WorkingHours($this->semesterFor($semesterId)))->earliestApproval($start);
     }
 
     /** @var array<int, Semester|null> one holiday map per semester, not one per row */

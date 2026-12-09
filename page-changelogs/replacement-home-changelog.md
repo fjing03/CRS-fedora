@@ -1,3 +1,7 @@
+## 2026-12-10 — explain when a request was automatically rejected
+
+The Status tab now shows **Automatically rejected** in bold red and explains that the request was still awaiting approval with fewer than 3 working hours left. It lists the proposed start and the calculated approval deadline in Malaysia time. Manual rejection reasons are unchanged.
+
 ## 2026-12-08 — the Classes to Arrange card names what it counts
 
 The summary card now says **Classes needing requests**. The count and the **Need to Arrange** table status are unchanged.

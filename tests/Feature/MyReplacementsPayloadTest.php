@@ -429,7 +429,8 @@ final class MyReplacementsPayloadTest extends TestCase
     public function test_remark_and_rejection_reason_are_independent(): void
     {
         $rejected = $this->occurrence(6, 0, 'BMIT2001');
-        $this->requestFor($rejected, 6, 'rejected', [], 'Please try Tuesday.', 'Venue unavailable');
+        $this->requestFor($rejected, 6, 'rejected', [], 'Please try Tuesday.', 'Venue unavailable')
+            ->update(['approver_id' => User::factory()->create(['role' => 'lecturer'])->id]);
 
         $approvedWeek = 6;
         $approved = $this->occurrence($approvedWeek, 1, 'BMIT2002');
@@ -441,11 +442,31 @@ final class MyReplacementsPayloadTest extends TestCase
         $this->assertNotNull($rejectedRow);
         $this->assertSame('Please try Tuesday.', $rejectedRow['remarks']);
         $this->assertSame('Venue unavailable', $rejectedRow['rejectionReason']);
+        $this->assertNull($rejectedRow['automaticRejection']);
+        $this->assertSame('The Programme Leader has REJECTED your request.', $rejectedRow['requestStatusTip']);
 
         $approvedRow = $this->rowFor($rows, $approved, $approvedWeek);
         $this->assertNotNull($approvedRow);
         $this->assertSame('Agreed with the cohort.', $approvedRow['remarks']);
         $this->assertNull($approvedRow['rejectionReason'], 'an approved row has no rejection reason');
+    }
+
+    public function test_automatic_rejection_uses_the_proposed_start_and_working_hour_deadline(): void
+    {
+        $session = $this->occurrence(6, 1, 'BMIT2020');
+        $request = $this->requestFor($session, 6, 'rejected', [], rejectionReason: 'Stored system reason');
+        $request->update(['replacement_time_slot_id' => $this->slot(6, 0, '09:00:00')->id]);
+
+        $row = $this->rowFor($this->rows(), $session, 6);
+        $monday = $this->startDate->copy()->addWeeks(5);
+        $friday = $monday->copy()->subDays(3);
+        $this->assertSame('Rejected', $row['requestStatusLabel']);
+        $this->assertSame('The system automatically rejected this request.', $row['requestStatusTip']);
+        $this->assertSame([
+            'proposedStart' => '9:00 AM, '.$monday->format('j M Y'),
+            'approvalDeadline' => '3:00 PM, '.$friday->format('j M Y'),
+        ], $row['automaticRejection']);
+        $this->assertSame('Stored system reason', $request->refresh()->rejection_reason);
     }
 
     // ── case 7 ─────────────────────────────────────────────────────────────
