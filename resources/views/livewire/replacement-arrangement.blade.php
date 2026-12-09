@@ -5817,10 +5817,7 @@
                     detailsToggle.hidden = false;
                     if (details.hidden) {
                         details.hidden = false;
-                        detailsBody.hidden = false;
-                        detailsToggle.setAttribute('aria-expanded', 'true');
-                        detailsToggle.setAttribute('aria-label', 'Collapse Class Details');
-                        details.classList.add('open');
+                        topZone.classList.add('details-collapsed');
                     }
                 }
             }

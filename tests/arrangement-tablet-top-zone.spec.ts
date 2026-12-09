@@ -67,6 +67,28 @@ for (const [width, height, touch, theme] of [
   });
 }
 
+test('Class Details starts collapsed with a pinned slot and can still be opened', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: STAFF });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}${PINNED}`);
+    const toggle = page.getByRole('button', { name: 'Expand Class Details' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#topZone')).toHaveClass(/details-collapsed/);
+    await expect(page.locator('#detailsBody')).toBeHidden();
+    await expect(page.locator('#conflictCollapse')).toHaveAttribute('aria-expanded', 'true');
+
+    await toggle.click();
+    const close = page.getByRole('button', { name: 'Collapse Class Details' });
+    await expect(close).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#detailsBody')).toBeVisible();
+    await close.click();
+    await expect(page.locator('#detailsBody')).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+
 test('without an original slot, tablet hides empty Class Details and keeps the Selection Summary full-width', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, storageState: STAFF });
   try {
